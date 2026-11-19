@@ -18,6 +18,7 @@ const WhatsAppIcon = ({ size = 14 }: { size?: number }) => (
 import { toast } from "sonner"
 import { getSnapshot, listPending, saveSnapshot, syncPending, offlineCheckIn, isNetworkError } from "@/lib/offlineCheckin"
 import { formatThousands, parseThousands } from "@/shared/utils/price"
+import { buildWhatsAppMessage } from "@/shared/utils/whatsappMessage"
 import type { QueryClient } from "@tanstack/react-query"
 
 const toTitleCase = (str: string): string => {
@@ -1960,26 +1961,24 @@ function useWhatsAppShare({ activeEvent, activeEventName, activeBranchName }: { 
 
   // Share ticket by WhatsApp
   const handleWhatsAppShare = (a: any) => {
-    const qrLink = `${window.location.origin}/api/attendees/${a.qrCode}/qr.png`
-    const flyerLink = activeEvent?.id 
-      ? `${window.location.origin}/api/events/${activeEvent.id}/flyer.png`
-      : ""
-    const eventDate = activeEvent?.startsAt 
-      ? new Date(activeEvent.startsAt).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-      : ""
-    
-    const message = `¡Hola, ${a.name}! 🎟️\n\n` +
-      `Tu registro para *${activeEvent?.name || activeEventName || ""}* en *${activeBranchName || ""}* ha sido confirmado.\n\n` +
-      `*Detalles del Evento:*\n` +
-      `📅 *Fecha:* ${eventDate}\n` +
-      `📍 *Lugar:* ${activeEvent?.venueName || "Venue principal"}\n` +
-      (activeEvent?.mapsUrl ? `🗺️ *${activeEvent?.mapsLabel || "Abrir en Google Maps"}:* ${activeEvent.mapsUrl}\n` : "") +
-      `🎫 *Categoría:* ${a.category?.name || ""}\n` +
-      `💵 *Valor de la entrada:* $${formatThousands((a.paidAmount ?? 0).toString())}\n\n` +
-      `📥 *Descarga tu Código QR de Acceso:* \n` +
-      `${qrLink}\n\n` +
-      (flyerLink ? `🖼️ *Descarga el Flyer del Evento (.png):* \n${flyerLink}\n\n` : "") +
-      `¡Te esperamos!`
+    const origin = window.location.origin
+    const message = buildWhatsAppMessage({
+      template: activeEvent?.whatsappMessage,
+      attendeeName: a.name,
+      categoryName: a.category?.name,
+      paidAmount: a.paidAmount,
+      qrLink: `${origin}/api/attendees/${a.qrCode}/qr.png`,
+      origin,
+      event: {
+        id: activeEvent?.id,
+        name: activeEvent?.name || activeEventName,
+        startsAt: activeEvent?.startsAt,
+        endsAt: activeEvent?.endsAt,
+        venueName: activeEvent?.venueName,
+        mapsUrl: activeEvent?.mapsUrl,
+        branchName: activeBranchName,
+      },
+    })
 
     const phone = cleanPhone(a.phone || "")
     const url = `https://api.whatsapp.com/send?${phone ? `phone=${phone}&` : ""}text=${encodeURIComponent(message)}`

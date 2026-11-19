@@ -6,6 +6,7 @@ import { Calendar, Plus, Edit2, ShieldAlert, Users, QrCode, MapPin, Mail, Settin
 import Link from "next/link"
 import { useContextStore } from "@/stores/contextStore"
 import { processImageToSvg } from "@/shared/utils/image"
+import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
@@ -343,7 +344,7 @@ export function EventosClient({ initialEvents, branches }: { initialEvents: Even
       emailWarningBackgroundColor: event.emailWarningBackgroundColor || "#1c0d0d",
 
       // WhatsApp
-      whatsappMessage: event.whatsappMessage || "¡Hola, {nombre_asistente}! 🎟️\n\nTu registro para *{nombre_evento}* ha sido confirmado.\n\n*Detalles del Evento:*\n📅 *Fecha:* {fecha_evento}\n📍 *Lugar:* {lugar_evento}\n🎫 *Categoría:* {nombre_categoria}\n\n📥 *Descarga tu Código QR de Acceso:* \n{link_qr}\n\n¡Te esperamos!",
+      whatsappMessage: event.whatsappMessage || DEFAULT_WHATSAPP_TEMPLATE,
     })
     setActiveConfigTab("general")
     setErrorMsg("")
@@ -1095,10 +1096,25 @@ function useFlyerTools({ selectedEvent, configForm, setConfigForm }: { selectedE
   const getWhatsAppPreviewMessage = () => {
     if (!selectedEvent) return ""
     
-    // Default message structure fallback in case it's empty
-    const msg = configForm.whatsappMessage || `¡Hola, {nombre_asistente}! 🎟️\n\nTu registro para *{nombre_evento}* ha sido confirmado.\n\n*Detalles del Evento:*\n📅 *Fecha:* {fecha_evento}\n📍 *Lugar:* {lugar_evento}\n🎫 *Categoría:* {nombre_categoria}\n\n📥 *Descarga tu Código QR de Acceso:* \n{link_qr}\n\n¡Te esperamos!`
-
-    return replacePreviewTemplates(msg)
+    // Same builder as the real send (entrada page) so preview === sent message
+    const origin = window.location.origin
+    return buildWhatsAppMessage({
+      template: configForm.whatsappMessage,
+      attendeeName: "Juan Pérez",
+      categoryName: "Cortesia ($1)",
+      paidAmount: 50000,
+      qrLink: `${origin}/api/attendees/POPA-TF-f19c0vrqef/qr.png`,
+      origin,
+      event: {
+        id: selectedEvent.id,
+        name: selectedEvent.name,
+        startsAt: selectedEvent.startsAt,
+        endsAt: selectedEvent.endsAt,
+        venueName: configForm.venueName,
+        mapsUrl: configForm.mapsUrl,
+        branchName: selectedEvent.branch?.name,
+      },
+    })
   }
 
   const handleAnalyzeFlyerColors = () => {
