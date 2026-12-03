@@ -87,22 +87,54 @@ async function runImport(
   const rows = parsed.rows
     .map((r) => ({ cc: r.cc.trim(), name: r.name.trim(), email: r.email?.trim() || null, phone: r.phone?.trim() || null }))
     .filter((r) => r.cc && r.name)
-  const existing = new Set(
-    (await prisma.attendee.findMany({
-      where: { eventId: parsed.eventId, cc: { in: rows.map((r) => r.cc) } },
-      select: { cc: true },
-    })).map((a) => a.cc)
-  )
+  const found = await prisma.attendee.findMany({
+    where: { eventId: parsed.eventId, cc: { in: rows.map((r) => r.cc) } },
+    select: { id: true, cc: true, inactiveAt: true },
+  })
+  const existing = new Set(found.filter((a) => !a.inactiveAt).map((a) => a.cc))
+  const inactiveIdByCc = new Map(found.filter((a) => a.inactiveAt).map((a) => [a.cc, a.id]))
 
   const toCreate: typeof rows = []
+  const toRevive: (typeof rows[number] & { id: string })[] = []
   for (const r of rows) {
     if (existing.has(r.cc)) continue // ya registrado: se ignora, no se reenvía nada
     existing.add(r.cc)               // cédula repetida dentro del mismo archivo
-    toCreate.push(r)
+    const inactiveId = inactiveIdByCc.get(r.cc)
+    if (inactiveId) toRevive.push({ ...r, id: inactiveId }) // eliminado antes: se reutiliza
+    else toCreate.push(r)
   }
-  const skipped = total - toCreate.length
+  const skipped = total - toCreate.length - toRevive.length
 
   const prefix = `${branch.codePrefix}-${event.slug.substring(0, 5).toUpperCase()}`
+
+  // Asistentes eliminados (inactivos) que vuelven a ingresar: mismo registro, datos y QR nuevos
+  if (toRevive.length) {
+    await prisma.$transaction(
+      toRevive.map((r) =>
+        prisma.attendee.update({
+          where: { id: r.id },
+          data: {
+            name: r.name,
+            phone: r.phone,
+            email: r.email,
+            categoryId: parsed.categoryId,
+            createdById: sessionUserId ?? null,
+            origin: "MANUAL",
+            qrCode: `${prefix}-${randomBytes(5).toString("hex")}`,
+            qrImageUrl: null,
+            includedBalance: category.includedConsumptions,
+            hasCheckedIn: false,
+            checkedInAt: null,
+            checkedInById: null,
+            paidAmount: category.price,
+            emailSentAt: null,
+            qrDeliveredManuallyAt: null,
+            inactiveAt: null,
+          },
+        })
+      )
+    )
+  }
   await prisma.attendee.createMany({
     data: toCreate.map((r) => ({
       name: r.name,
@@ -124,7 +156,7 @@ async function runImport(
 
   let processed = 0
   let noEmailCount = 0
-  for (const r of toCreate) {
+  for (const r of [...toRevive, ...toCreate]) {
     processed++
     if (!r.email) noEmailCount++
     emit({ type: "progress", processed, total, cc: r.cc, name: r.name, email: r.email, status: "created", emailStatus: r.email ? "queued" : "no_email" })
@@ -136,7 +168,7 @@ async function runImport(
   emit({
     type: "summary",
     summary: {
-      created: toCreate.length,
+      created: toCreate.length + toRevive.length,
       skipped,
       emailsSent: 0,
       noEmailCount,

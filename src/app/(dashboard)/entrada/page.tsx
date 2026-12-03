@@ -990,7 +990,7 @@ function AddAttendeeTab({ activeTab, setShowImportModal, addError, addForm, setA
               }
 
               // Check duplicate locally
-              const isDuplicate = attendees?.some((a) => a.cc.trim().toLowerCase() === addForm.cc.trim().toLowerCase())
+              const isDuplicate = attendees?.some((a) => !a.inactiveAt && a.cc.trim().toLowerCase() === addForm.cc.trim().toLowerCase())
               if (isDuplicate) {
                 setAddError(`La cédula ${addForm.cc} ya está registrada para este evento.`)
                 setAddFormErrors(prev => ({ ...prev, cc: true }))

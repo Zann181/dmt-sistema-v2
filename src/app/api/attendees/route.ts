@@ -203,11 +203,8 @@ export async function POST(req: Request) {
         },
       },
     })
-    if (existingAttendee) {
-      return NextResponse.json(
-        { error: existingAttendee.inactiveAt ? `La cédula ${parsed.cc} está inactiva en este evento; pide al super admin que la reactive` : `La cédula ${parsed.cc} ya está registrada para este evento` },
-        { status: 400 }
-      )
+    if (existingAttendee && !existingAttendee.inactiveAt) {
+      return NextResponse.json({ error: `La cédula ${parsed.cc} ya está registrada para este evento` }, { status: 400 })
     }
 
     const category = await prisma.attendeeCategory.findUnique({ where: { id: parsed.categoryId } })
@@ -226,19 +223,36 @@ export async function POST(req: Request) {
       : null
     const createdById = userExists ? session.user.id : null
 
-    const attendee = await prisma.attendee.create({
-      data: {
-        ...parsed,
-        branchId,
-        eventId,
-        createdById,
-        origin: "MANUAL",
-        qrCode,
-        includedBalance: category.includedConsumptions,
-        hasCheckedIn: false,
-        paidAmount: parsed.paidAmount,
-      }
-    })
+    const data = {
+      ...parsed,
+      branchId,
+      eventId,
+      createdById,
+      origin: "MANUAL" as const,
+      qrCode,
+      includedBalance: category.includedConsumptions,
+      hasCheckedIn: false,
+      paidAmount: parsed.paidAmount,
+    }
+
+    // Cédula eliminada (inactiva) en este evento: el registro no se borra, se reutiliza
+    // con los datos nuevos y un QR nuevo (el QR anterior deja de servir).
+    const attendee = existingAttendee
+      ? await prisma.attendee.update({
+          where: { id: existingAttendee.id },
+          data: {
+            ...data,
+            email: parsed.email ?? null,
+            phone: parsed.phone ?? null,
+            inactiveAt: null,
+            checkedInAt: null,
+            checkedInById: null,
+            emailSentAt: null,
+            qrDeliveredManuallyAt: null,
+            qrImageUrl: null,
+          },
+        })
+      : await prisma.attendee.create({ data })
 
     // El ticket por correo no se envía aquí: el asistente con email y emailSentAt vacío
     // ya está en la cola, y el navegador la despacha de a uno con /api/attendees/email-queue.
@@ -280,7 +294,10 @@ export async function PUT(req: Request) {
         }
       })
       if (existingAttendee) {
-        return NextResponse.json({ error: `La cédula ${parsed.cc} ya está registrada para este evento` }, { status: 400 })
+        return NextResponse.json(
+          { error: existingAttendee.inactiveAt ? `La cédula ${parsed.cc} pertenece a un asistente eliminado; regístrala como nuevo asistente` : `La cédula ${parsed.cc} ya está registrada para este evento` },
+          { status: 400 }
+        )
       }
     }
 
