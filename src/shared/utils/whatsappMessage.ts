@@ -26,6 +26,7 @@ export type WhatsAppMessageInput = {
     endsAt?: string | Date | null
     venueName?: string | null
     mapsUrl?: string | null
+    mapsLabel?: string | null
     branchName?: string | null
   }
   origin: string
@@ -47,7 +48,18 @@ function formatTimeRange(startsAt?: string | Date | null, endsAt?: string | Date
  */
 export function buildWhatsAppMessage(input: WhatsAppMessageInput): string {
   const { event, origin } = input
-  const template = input.template?.trim() ? input.template : DEFAULT_WHATSAPP_TEMPLATE
+  let template = input.template?.trim() ? input.template : DEFAULT_WHATSAPP_TEMPLATE
+
+  // Plantillas guardadas antes de existir {link_mapa} no lo incluyen: si el
+  // evento tiene mapa, se inserta tras la línea del lugar (o al final).
+  if (event.mapsUrl && !template.includes("{link_mapa}")) {
+    const mapLine = `🗺️ *${event.mapsLabel || "Abrir en Google Maps"}:* {link_mapa}`
+    const lines = template.split("\n")
+    const idx = lines.findIndex((l) => l.includes("{lugar_evento}"))
+    if (idx >= 0) lines.splice(idx + 1, 0, mapLine)
+    else lines.push("", mapLine)
+    template = lines.join("\n")
+  }
 
   const eventDate = event.startsAt
     ? new Date(event.startsAt).toLocaleDateString("es-CO", {

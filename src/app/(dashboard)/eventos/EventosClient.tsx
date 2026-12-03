@@ -1112,6 +1112,7 @@ function useFlyerTools({ selectedEvent, configForm, setConfigForm }: { selectedE
         endsAt: selectedEvent.endsAt,
         venueName: configForm.venueName,
         mapsUrl: configForm.mapsUrl,
+        mapsLabel: configForm.mapsLabel,
         branchName: selectedEvent.branch?.name,
       },
     })

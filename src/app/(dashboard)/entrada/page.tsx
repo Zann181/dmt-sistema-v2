@@ -1976,6 +1976,7 @@ function useWhatsAppShare({ activeEvent, activeEventName, activeBranchName }: { 
         endsAt: activeEvent?.endsAt,
         venueName: activeEvent?.venueName,
         mapsUrl: activeEvent?.mapsUrl,
+        mapsLabel: activeEvent?.mapsLabel,
         branchName: activeBranchName,
       },
     })
