@@ -238,7 +238,7 @@ function EntradaContent() {
 
   if (activeTab === "scan" && isFullscreen) {
     return (
-      <FullscreenScanner notification={notification} setNotification={setNotification} showDayEntryModal={showDayEntryModal} closeDayEntryModal={closeDayEntryModal} openDayEntryFromScanner={openDayEntryFromScanner} activeEventName={activeEventName} isScanning={isScanning} dayEntryCard={dayEntryCard} checkInCount={checkInCount} startScanning={startScanning} stopScanning={stopScanning} alreadyCheckedInInfo={alreadyCheckedInInfo} setAlreadyCheckedInInfo={setAlreadyCheckedInInfo} html5QrCodeRef={html5QrCodeRef} successCheckInInfo={successCheckInInfo} setSuccessCheckInInfo={setSuccessCheckInInfo} />
+      <FullscreenScanner checkInMutation={checkInMutation} notification={notification} setNotification={setNotification} showDayEntryModal={showDayEntryModal} closeDayEntryModal={closeDayEntryModal} openDayEntryFromScanner={openDayEntryFromScanner} activeEventName={activeEventName} isScanning={isScanning} dayEntryCard={dayEntryCard} checkInCount={checkInCount} startScanning={startScanning} stopScanning={stopScanning} alreadyCheckedInInfo={alreadyCheckedInInfo} setAlreadyCheckedInInfo={setAlreadyCheckedInInfo} html5QrCodeRef={html5QrCodeRef} successCheckInInfo={successCheckInInfo} setSuccessCheckInInfo={setSuccessCheckInInfo} />
     )
   }
 
@@ -278,7 +278,7 @@ function EntradaContent() {
       <BottomTabBar activeTab={activeTab} goTab={goTab} setShowDayEntryModal={setShowDayEntryModal} />
 
       {/* Escáner incrustado: se queda en esta página con la barra inferior visible */}
-      <ScanTab activeTab={activeTab} isScanning={isScanning} isOnline={isOnline} startScanning={startScanning} activeEventName={activeEventName} />
+      <ScanTab checkInMutation={checkInMutation} activeTab={activeTab} isScanning={isScanning} isOnline={isOnline} startScanning={startScanning} activeEventName={activeEventName} />
 
       {/* Estado sin internet: aviso cuando no hay red o hay check-ins por enviar */}
       <OfflineStatusBar isOnline={isOnline} pendingCount={pendingCount} offlineSavedAt={offlineSavedAt} flushPending={flushPending} />
@@ -454,7 +454,32 @@ function DayEntryCard({ closeDayEntryModal, dayEntryError, dayEntryForm, setDayE
   )
 }
 
-function FullscreenScanner({ notification, setNotification, showDayEntryModal, closeDayEntryModal, openDayEntryFromScanner, activeEventName, isScanning, dayEntryCard, checkInCount, startScanning, stopScanning, alreadyCheckedInInfo, setAlreadyCheckedInInfo, html5QrCodeRef, successCheckInInfo, setSuccessCheckInInfo }: { notification: { type: "success" | "error"; message: string; subMessage?: string; } | null; setNotification: Dispatch<SetStateAction<any>>; showDayEntryModal: boolean; closeDayEntryModal: () => void; openDayEntryFromScanner: () => void; activeEventName: string | null; isScanning: boolean; dayEntryCard: false | ReactNode; checkInCount: number; startScanning: () => Promise<void>; stopScanning: () => Promise<void>; alreadyCheckedInInfo: any; setAlreadyCheckedInInfo: Dispatch<any>; html5QrCodeRef: RefObject<any>; successCheckInInfo: any; setSuccessCheckInInfo: Dispatch<any> }) {
+// pause()/resume() de html5-qrcode no devuelven promesa y lanzan si el estado no coincide
+const resumeScanner = (scanner: any) => {
+  try {
+    scanner?.resume()
+  } catch {}
+}
+
+// Dice en todo momento qué está haciendo el lector, encima de la cámara
+function ScanStatus({ mutation }: { mutation: UseMutationResult<any, any, any, any> }) {
+  const rejected = mutation.isError && mutation.error?.message !== "ALREADY_CHECKED_IN"
+  const tone = mutation.isPending ? "bg-amber-500 text-black" : rejected ? "bg-red-600 text-white" : "bg-black/80 text-white"
+
+  return (
+    <div role="status" className={`absolute inset-x-2 bottom-2 z-20 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-center ${tone}`}>
+      {mutation.isPending ? (
+        <><Loader2 size={14} className="shrink-0 animate-spin" /> QR detectado, analizando…</>
+      ) : rejected ? (
+        <><X size={14} className="shrink-0" /> QR rechazado: {mutation.error?.message}</>
+      ) : (
+        <><span className="w-2 h-2 shrink-0 rounded-full bg-green-500 animate-ping" /> No veo ningún QR. Acércalo a la cámara</>
+      )}
+    </div>
+  )
+}
+
+function FullscreenScanner({ checkInMutation, notification, setNotification, showDayEntryModal, closeDayEntryModal, openDayEntryFromScanner, activeEventName, isScanning, dayEntryCard, checkInCount, startScanning, stopScanning, alreadyCheckedInInfo, setAlreadyCheckedInInfo, html5QrCodeRef, successCheckInInfo, setSuccessCheckInInfo }: { checkInMutation: UseMutationResult<any, any, any, any>; notification: { type: "success" | "error"; message: string; subMessage?: string; } | null; setNotification: Dispatch<SetStateAction<any>>; showDayEntryModal: boolean; closeDayEntryModal: () => void; openDayEntryFromScanner: () => void; activeEventName: string | null; isScanning: boolean; dayEntryCard: false | ReactNode; checkInCount: number; startScanning: () => Promise<void>; stopScanning: () => Promise<void>; alreadyCheckedInInfo: any; setAlreadyCheckedInInfo: Dispatch<any>; html5QrCodeRef: RefObject<any>; successCheckInInfo: any; setSuccessCheckInInfo: Dispatch<any> }) {
   return (
     <div
         className="fixed inset-0 bg-black z-[9999] flex flex-col items-center overflow-y-auto px-4 animate-in fade-in duration-200 select-none"
@@ -536,10 +561,8 @@ function FullscreenScanner({ notification, setNotification, showDayEntryModal, c
           {/* El escáner nunca se desmonta (el html5-qrcode necesita el nodo #reader vivo);
               solo se oculta con CSS mientras se ve Ingreso Día. */}
           <div className={`relative w-full aspect-square rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950 flex flex-col items-center justify-center shadow-2xl ${showDayEntryModal ? "hidden" : ""}`}>
-            <div
-              id="reader"
-              className="absolute inset-0 w-full h-full z-10 block"
-            />
+            <div className="absolute inset-0 z-10"><div id="reader" /></div>
+            {isScanning && <ScanStatus mutation={checkInMutation} />}
 
             <div className="text-center space-y-4 z-0">
               <div className="w-16 h-16 rounded-full bg-indigo-950 text-indigo-400 flex items-center justify-center mx-auto shadow-sm animate-pulse">
@@ -563,19 +586,14 @@ function FullscreenScanner({ notification, setNotification, showDayEntryModal, c
           </div>
           )}
 
-          {!showDayEntryModal && (isScanning ? (
-            <p className="text-xs text-emerald-500 flex items-center justify-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-              Apunta al código QR para registrar la entrada
-            </p>
-          ) : (
+          {!showDayEntryModal && !isScanning && (
             <button 
               onClick={startScanning}
               className="bg-indigo-600 hover:bg-indigo-750 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-[background-color,scale] shadow-sm active:scale-95 cursor-pointer z-20 relative"
             >
               Reintentar Cámara
             </button>
-          ))}
+          )}
 
           <button
             onClick={() => {
@@ -805,7 +823,7 @@ function BottomTabBar({ activeTab, goTab, setShowDayEntryModal }: { activeTab: "
   )
 }
 
-function ScanTab({ activeTab, isScanning, isOnline, startScanning, activeEventName }: { activeTab: "search" | "scan" | "add" | "dashboard"; isScanning: boolean; isOnline: boolean; startScanning: () => Promise<void>; activeEventName: string | null }) {
+function ScanTab({ checkInMutation, activeTab, isScanning, isOnline, startScanning, activeEventName }: { checkInMutation: UseMutationResult<any, any, any, any>; activeTab: "search" | "scan" | "add" | "dashboard"; isScanning: boolean; isOnline: boolean; startScanning: () => Promise<void>; activeEventName: string | null }) {
   return (
     <>{activeTab === "scan" && (
         <div className="w-full max-w-md mx-auto space-y-3 animate-in fade-in duration-200">
@@ -813,7 +831,8 @@ function ScanTab({ activeTab, isScanning, isOnline, startScanning, activeEventNa
             className="relative aspect-square mx-auto rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950 flex items-center justify-center"
             style={{ width: "min(100%, calc(100dvh - 22rem))", minWidth: "220px" }}
           >
-            <div className="absolute inset-0 z-10"><div id="reader" className="w-full h-full" /></div>
+            <div className="absolute inset-0 z-10"><div id="reader" /></div>
+            {isScanning && <ScanStatus mutation={checkInMutation} />}
             <div className="text-center z-0">
               <div className="w-12 h-12 rounded-full bg-indigo-950 text-indigo-400 flex items-center justify-center mx-auto animate-pulse">
                 <QrCode size={24} />
@@ -824,11 +843,7 @@ function ScanTab({ activeTab, isScanning, isOnline, startScanning, activeEventNa
             </div>
           </div>
           {isScanning ? (
-            <p className="text-xs text-emerald-500 flex items-center justify-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-              Apunta al código QR
-              {!isOnline && <span className="text-amber-400 font-semibold">· Sin internet</span>}
-            </p>
+            !isOnline && <p className="text-xs text-amber-400 font-semibold text-center">Sin internet</p>
           ) : (
             <div className="flex justify-center">
               <button
@@ -1836,7 +1851,7 @@ function AlreadyCheckedInModal({ alreadyCheckedInInfo, setAlreadyCheckedInInfo, 
                 onClick={() => {
                   setAlreadyCheckedInInfo(null)
                   if (html5QrCodeRef.current && isScanning) {
-                    html5QrCodeRef.current.resume().catch(() => {})
+                    resumeScanner(html5QrCodeRef.current)
                   }
                 }}
                 className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-md text-xs font-bold uppercase tracking-wider transition-[background-color,scale] cursor-pointer shadow-[0_0_15px_rgba(239,68,68,0.2)] active:scale-95"
@@ -1885,7 +1900,7 @@ function CheckInSuccessModal({ successCheckInInfo, setSuccessCheckInInfo, html5Q
                 onClick={() => {
                   setSuccessCheckInInfo(null)
                   if (html5QrCodeRef.current && isScanning) {
-                    html5QrCodeRef.current.resume().catch(() => {})
+                    resumeScanner(html5QrCodeRef.current)
                   }
                 }}
                 className="w-full py-2.5 bg-primary hover:brightness-110 text-black rounded-md text-xs font-bold uppercase tracking-wider transition-[filter,scale] cursor-pointer shadow-[0_0_15px_rgba(57,255,20,0.2)] active:scale-95"
@@ -2440,7 +2455,7 @@ function useScannerSession({ setShowDayEntryModal, setDayEntryError }: { setShow
   // "Ingreso Día" encima sin perder la sesión del QR y volver de un toque.
   const openDayEntryFromScanner = () => {
     if (html5QrCodeRef.current && isScanning) {
-      html5QrCodeRef.current.pause()
+      try { html5QrCodeRef.current.pause() } catch {}
     }
     setShowDayEntryModal(true)
   }
@@ -2449,7 +2464,7 @@ function useScannerSession({ setShowDayEntryModal, setDayEntryError }: { setShow
     setShowDayEntryModal(false)
     setDayEntryError("")
     if (html5QrCodeRef.current && isScanning && isScanTabActiveRef.current) {
-      html5QrCodeRef.current.resume().catch(() => {})
+      resumeScanner(html5QrCodeRef.current)
     }
   }
 
@@ -2476,6 +2491,7 @@ function useCheckIn({ activeEventId, refreshOfflineState, lastCheckInRef, queryC
   }
 
   const checkInMutation = useMutation({
+    networkMode: "always",
     mutationFn: async (payload: { qrCodeOrCc: string }) => {
       let res: Response
       try {
@@ -2540,7 +2556,7 @@ function useScannerControls({ isScanTabActiveRef, isStartingRef, html5QrCodeRef,
       if (!isScanTabActiveRef.current) return
       const scanner = new Html5Qrcode("reader", {
         // Solo QR (más rápido que probar todos los formatos). En iPhone Safari no existe
-        // BarcodeDetector y se usa el decodificador JS, por eso se acota el área de lectura.
+        // BarcodeDetector y se usa el decodificador JS.
         formatsToSupport: [0 /* QR_CODE */],
         experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false
@@ -2553,10 +2569,7 @@ function useScannerControls({ isScanTabActiveRef, isStartingRef, html5QrCodeRef,
         {
           fps: 15,
           disableFlip: true, // los QR no vienen en espejo: ahorra la mitad del trabajo
-          qrbox: (width, height) => {
-            const size = Math.floor(Math.min(width, height) * 0.75)
-            return { width: size, height: size }
-          },
+          // Sin qrbox: se analiza la imagen completa
           videoConstraints: {
             facingMode: { ideal: "environment" },
             width: { ideal: 1280 },
@@ -2580,12 +2593,9 @@ function useScannerControls({ isScanTabActiveRef, isStartingRef, html5QrCodeRef,
           } catch (err: any) {
             if (err.message !== "ALREADY_CHECKED_IN") {
               setTimeout(() => {
-                if (html5QrCodeRef.current) {
-                  try {
-                    html5QrCodeRef.current.resume()
-                  } catch (_) {}
-                }
-              }, 2000)
+                checkInMutation.reset()
+                resumeScanner(html5QrCodeRef.current)
+              }, 2500)
             }
             // ALREADY_CHECKED_IN resumes when its warning modal closes
           }

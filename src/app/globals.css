@@ -125,13 +125,24 @@
   body {
     @apply bg-background text-foreground font-sans;
   }
-  /* Lector QR: el video llena el cuadro (iPhone y Android) en vez de quedar angosto */
-  /* html5-qrcode fuerza position:relative + borde inline: se anula para que llene el cuadro */
-  #reader { width: 100%; height: 100%; border: 0 !important; padding: 0 !important; overflow: hidden; }
-  #reader video {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover;
+  /* Lector QR. html5-qrcode recorta la imagen según el tamaño en pantalla del <video>:
+     si el video se estira (object-fit: cover) el QR llega deformado y nunca se lee.
+     Por eso conserva su proporción, y el lector se arma al doble de tamaño y se reduce
+     con scale para que el decodificador reciba suficientes píxeles. */
+  #reader {
+    width: 200% !important;
+    height: 200% !important;
+    scale: 0.5;
+    transform-origin: 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
   }
-  #reader > div, #reader__scan_region { width: 100% !important; height: 100% !important; min-height: 0 !important; }
+  #reader:has(video) { background: #000; }
+  #reader video { width: 100% !important; height: auto !important; flex-shrink: 0; }
+  /* Aviso "Scanner paused" de la librería: el estado lo muestra <ScanStatus> */
+  #reader > div { display: none !important; }
 }
