@@ -5,14 +5,8 @@ import { prisma } from "@/infrastructure/database/prisma"
 import { z } from "zod"
 import { apiError } from "@/shared/errors/apiError"
 import { requireBranchPermission } from "@/shared/guards/branchAccess"
+import { importRowSchema } from "@/domains/attendee/importRow"
 import { countPendingTicketEmails, kickEmailWorker } from "@/domains/attendee/services/TicketEmailQueue"
-
-const importRowSchema = z.object({
-  name: z.string().min(1).max(120),
-  cc: z.string().min(1).max(32),
-  phone: z.string().max(30).optional().nullable(),
-  email: z.string().email().optional().nullable().or(z.literal("")),
-})
 
 const importSchema = z.object({
   branchId: z.string().min(1),

@@ -4,8 +4,10 @@ import { Suspense, useState, useEffect, useEffectEvent, useRef, useCallback } fr
 import { useSearchParams, useRouter } from "next/navigation"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCheckInStream } from "@/components/features/attendees/useCheckInStream"
+import { ImportRowsTable } from "@/components/features/attendees/ImportRowsTable"
+import { blocksImport, cleanEmail, getInvalidFields, type ImportRow } from "@/domains/attendee/importRow"
 import { useContextStore } from "@/stores/contextStore"
-import { Users, QrCode, Search, Ticket, Banknote, ShieldAlert, X, Download, UserPlus, Edit, Trash2, Mail, Plus, FileSpreadsheet, AlertTriangle, Upload as UploadIcon, CheckCircle2, Tag, SlidersHorizontal, Rows3, BarChart3, UserX, RotateCcw, MoreHorizontal, CloudDownload, WifiOff, Loader2 } from "lucide-react"
+import { Users, QrCode, Search, Ticket, Banknote, ShieldAlert, X, Download, UserPlus, Edit, Trash2, Mail, Plus, FileSpreadsheet, Upload as UploadIcon, CheckCircle2, Tag, SlidersHorizontal, Rows3, BarChart3, UserX, RotateCcw, MoreHorizontal, CloudDownload, WifiOff, Loader2 } from "lucide-react"
 import type { Dispatch, SetStateAction, ReactNode, RefObject } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 
@@ -30,8 +32,6 @@ const toTitleCase = (str: string): string => {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ")
 }
-
-type ImportRow = { rowNumber: number; name: string; cc: string; email: string; phone: string }
 
 export default function EntradaPage() {
   return (
@@ -166,7 +166,7 @@ function EntradaContent() {
   const { isLoading, attendees, attendeesTotal, totalPages, stats, isStatsLoading } = useAttendeeData({ activeBranchId, activeEventId, searchQuery, filterCategoryId, filterStatus, page, pageSize, activeTab })
   const { drainEmailQueue, resendEmailMutation, confirmManualDeliveryMutation } = useEmailQueue({ activeBranchId, activeEventId, queryClient })
   const { addAttendeeMutation } = useAddAttendee({ addForm, activeBranchId, activeEventId, setAddForm, setAddError, setAddFormErrors, drainEmailQueue, queryClient })
-  const { showImportModal, setShowImportModal, importRows, importCategoryId, setImportCategoryId, importFileName, importParsing, importResult, sortedImportRows, handleImportFile, importMutation, closeImportModal } = useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, queryClient })
+  const { showImportModal, setShowImportModal, importRows, setImportRows, importCategoryId, setImportCategoryId, importFileName, importParsing, importResult, handleImportFile, importMutation, closeImportModal } = useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, queryClient })
 
   const handleCategoryChange = (catId: string) => {
     const selectedCat = categories?.find((c: any) => c.id === catId)
@@ -291,7 +291,7 @@ function EntradaContent() {
       <StatsTab activeTab={activeTab} isStatsLoading={isStatsLoading} stats={stats} />
 
       {/* CASH MOVEMENT MODAL */}
-      <ImportModal showImportModal={showImportModal} closeImportModal={closeImportModal} handleImportFile={handleImportFile} importCategoryId={importCategoryId} setImportCategoryId={setImportCategoryId} categories={categories} importParsing={importParsing} importRows={importRows} importFileName={importFileName} sortedImportRows={sortedImportRows} importResult={importResult} importMutation={importMutation} />
+      <ImportModal showImportModal={showImportModal} closeImportModal={closeImportModal} handleImportFile={handleImportFile} importCategoryId={importCategoryId} setImportCategoryId={setImportCategoryId} categories={categories} importParsing={importParsing} importRows={importRows} setImportRows={setImportRows} importFileName={importFileName} importResult={importResult} importMutation={importMutation} />
 
       {dayEntryModal}
 
@@ -1353,11 +1353,11 @@ function StatsTab({ activeTab, isStatsLoading, stats }: { activeTab: "search" | 
   )
 }
 
-function ImportModal({ showImportModal, closeImportModal, handleImportFile, importCategoryId, setImportCategoryId, categories, importParsing, importRows, importFileName, sortedImportRows, importResult, importMutation }: { showImportModal: boolean; closeImportModal: () => void; handleImportFile: (file: File) => Promise<void>; importCategoryId: string; setImportCategoryId: Dispatch<SetStateAction<string>>; categories: NoInfer<any[]> | undefined; importParsing: boolean; importRows: ImportRow[]; importFileName: string; sortedImportRows: ImportRow[]; importResult: any; importMutation: UseMutationResult<any, any, void, any> }) {
+function ImportModal({ showImportModal, closeImportModal, handleImportFile, importCategoryId, setImportCategoryId, categories, importParsing, importRows, setImportRows, importFileName, importResult, importMutation }: { showImportModal: boolean; closeImportModal: () => void; handleImportFile: (file: File) => Promise<void>; importCategoryId: string; setImportCategoryId: Dispatch<SetStateAction<string>>; categories: NoInfer<any[]> | undefined; importParsing: boolean; importRows: ImportRow[]; setImportRows: Dispatch<SetStateAction<ImportRow[]>>; importFileName: string; importResult: any; importMutation: UseMutationResult<any, any, void, any> }) {
   return (
     <>{showImportModal && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 w-full max-w-3xl shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 w-full max-w-5xl shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-zinc-200 dark:border-zinc-800">
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <FileSpreadsheet className="text-indigo-650 dark:text-indigo-400" /> Importar Asistentes desde Excel
@@ -1404,40 +1404,7 @@ function ImportModal({ showImportModal, closeImportModal, handleImportFile, impo
             )}
 
             {importRows.length > 0 && !importParsing && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-emerald-500">
-                    <strong className="text-zinc-700 dark:text-zinc-300">{importFileName}</strong> — {importRows.length} registros
-                  </span>
-                  <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold">
-                    <AlertTriangle size={14} /> {importRows.filter(r => !r.email).length} sin correo (destacados, van primero)
-                  </span>
-                </div>
-                <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden max-h-64 overflow-y-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-zinc-50 dark:bg-zinc-900/50 sticky top-0 border-b border-zinc-200 dark:border-zinc-800">
-                      <tr>
-                        <th className="px-3 py-2 font-medium text-emerald-500">Nombre</th>
-                        <th className="px-3 py-2 font-medium text-emerald-500">Cédula</th>
-                        <th className="px-3 py-2 font-medium text-emerald-500">Correo</th>
-                        <th className="px-3 py-2 font-medium text-emerald-500">Celular</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {sortedImportRows.map((r) => (
-                        <tr key={r.rowNumber} className={!r.email ? "bg-amber-100 dark:bg-amber-900/30" : ""}>
-                          <td className="px-3 py-1.5">{r.name}</td>
-                          <td className="px-3 py-1.5 text-emerald-500">{r.cc}</td>
-                          <td className="px-3 py-1.5">
-                            {r.email || <span className="text-amber-700 dark:text-amber-400 font-semibold">Sin correo</span>}
-                          </td>
-                          <td className="px-3 py-1.5 text-emerald-500">{r.phone || "-"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <ImportRowsTable rows={importRows} setRows={setImportRows} fileName={importFileName} readOnly={importMutation.isPending || !!importResult} />
             )}
 
             {importResult && (
@@ -1457,7 +1424,7 @@ function ImportModal({ showImportModal, closeImportModal, handleImportFile, impo
               </button>
               <button
                 onClick={() => importMutation.mutate()}
-                disabled={importRows.length === 0 || !importCategoryId || importMutation.isPending}
+                disabled={importRows.length === 0 || !importCategoryId || importMutation.isPending || !!importResult || importRows.some(blocksImport)}
                 className="text-xs bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-md font-semibold transition-colors flex items-center gap-1.5"
               >
                 <UploadIcon size={14} /> {importMutation.isPending ? "Importando..." : "Confirmar e Importar"}
@@ -2151,12 +2118,6 @@ function useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, que
   const [importParsing, setImportParsing] = useState(false)
   const [importResult, setImportResult] = useState<any>(null)
 
-  const sortedImportRows = [...importRows].sort((a, b) => {
-    const aHasEmail = a.email ? 1 : 0
-    const bHasEmail = b.email ? 1 : 0
-    return aHasEmail - bHasEmail
-  })
-
   const handleImportFile = async (file: File) => {
     setImportParsing(true)
     setImportResult(null)
@@ -2170,16 +2131,19 @@ function useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, que
       sheet.eachRow((row) => {
         const name = row.getCell(1).text?.trim() || ""
         const cc = row.getCell(2).text?.trim() || ""
-        const email = row.getCell(3).text?.trim() || ""
+        const email = cleanEmail(row.getCell(3).text || "")
         const phone = row.getCell(4).text?.trim() || ""
-        if (name && cc) {
+        if (name || cc || email) {
           rows.push({ rowNumber: row.number, name: toTitleCase(name), cc, email, phone })
         }
       })
-      setImportRows(rows)
+      // Primero lo que hay que revisar: datos inválidos y luego sin correo. Se ordena solo al
+      // cargar, para que las filas no salten mientras se editan.
+      const priority = (r: ImportRow) => (getInvalidFields(r).length > 0 ? 0 : r.email ? 2 : 1)
+      setImportRows(rows.sort((a, b) => priority(a) - priority(b)))
       setImportFileName(file.name)
       if (rows.length === 0) {
-        toast.error("No se encontraron filas válidas (nombre + cédula) en el archivo.")
+        toast.error("No se encontraron asistentes en el archivo.")
       }
     } catch (err: any) {
       toast.error("Error al leer el archivo: " + (err.message || err))
@@ -2201,7 +2165,8 @@ function useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, que
             name: r.name,
             cc: r.cc,
             phone: r.phone || null,
-            email: r.email || null
+            // Inválido: se registra sin correo (la tabla ya lo avisa)
+            email: getInvalidFields(r).includes("email") ? null : cleanEmail(r.email) || null
           }))
         })
       })
@@ -2267,7 +2232,7 @@ function useAttendeeImport({ activeBranchId, activeEventId, drainEmailQueue, que
     setImportResult(null)
   }
 
-  return { showImportModal, setShowImportModal, importRows, importCategoryId, setImportCategoryId, importFileName, importParsing, importResult, sortedImportRows, handleImportFile, importMutation, closeImportModal }
+  return { showImportModal, setShowImportModal, importRows, setImportRows, importCategoryId, setImportCategoryId, importFileName, importParsing, importResult, handleImportFile, importMutation, closeImportModal }
 }
 
 function useAttendeeEditing({ setEditingAttendee, setEditForm, setEditError, setEditFormErrors, categories, editForm, editingAttendee, queryClient, activeBranchId, activeEventId }: { setEditingAttendee: Dispatch<any>; setEditForm: Dispatch<SetStateAction<any>>; setEditError: Dispatch<SetStateAction<string>>; setEditFormErrors: Dispatch<SetStateAction<{ name: boolean; cc: boolean; categoryId: boolean; paidAmount: boolean; }>>; categories: NoInfer<any[]> | undefined; editForm: { name: string; cc: string; phone: string; email: string; categoryId: string; paidAmount: string; }; editingAttendee: any; queryClient: QueryClient; activeBranchId: string | null; activeEventId: string | null }) {
