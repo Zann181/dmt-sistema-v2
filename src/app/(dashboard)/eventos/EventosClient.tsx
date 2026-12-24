@@ -6,6 +6,7 @@ import { Calendar, Plus, Edit2, ShieldAlert, Users, QrCode, MapPin, Mail, Settin
 import Link from "next/link"
 import { useContextStore } from "@/stores/contextStore"
 import { processImageToSvg } from "@/shared/utils/image"
+import { getSenderName } from "@/shared/utils/emailSender"
 import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
@@ -130,7 +131,7 @@ const getInitialCreateForm = (branchId: string) => ({
   emailSecure: false,
   emailUser: "zamamotas@gmail.com",
   emailPassword: "",
-  emailFrom: "EVENT <zamamotas@gmail.com>",
+  emailFrom: "", // nombre del remitente; vacío = el del servidor
 
   // Email Template
   emailSubject: "Tu acceso está listo: {nombre_evento}",
@@ -310,7 +311,7 @@ export function EventosClient({ initialEvents, branches }: { initialEvents: Even
       emailSecure: event.emailSecure ?? false,
       emailUser: event.emailUser ?? "zamamotas@gmail.com",
       emailPassword: "", // vacío = mantener la contraseña guardada
-      emailFrom: event.emailFrom ?? "EVENT <zamamotas@gmail.com>",
+      emailFrom: getSenderName(event.emailFrom),
 
       // Email Template
       emailSubject: event.emailSubject || "",
@@ -637,12 +638,24 @@ function CreateEventModal({ showCreateModal, setShowCreateModal, errorMsg, creat
 
                   <div className="border-t pt-3 border-zinc-100 dark:border-zinc-800">
                     <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">Servidor de Correo (SMTP)</p>
-                    <p className="text-xs text-zinc-500 mt-1">El correo de envío es único para todo el sistema y se configura con las variables SMTP_USER, SMTP_PASSWORD y SMTP_FROM del servidor.</p>
+                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo es única para todo el sistema y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
                   </div>
 
                   {/* Contenido Plantilla */}
                   <div className="border-t pt-3 border-zinc-100 dark:border-zinc-800 space-y-3">
                     <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">Plantilla del Email</p>
+                    <div>
+                      <label htmlFor="eventos-nombre-del-remitente" className="text-xs text-emerald-500 block mb-1">Nombre del Remitente</label>
+                      <input id="eventos-nombre-del-remitente"
+                        type="text"
+                        maxLength={100}
+                        value={createForm.emailFrom}
+                        onChange={(e) => setCreateForm({ ...createForm, emailFrom: e.target.value })}
+                        placeholder="Ej: VIBES GROUP"
+                        className="w-full px-3 py-2 text-xs border border-zinc-200 dark:border-zinc-800 rounded-md bg-zinc-50 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <p className="text-xs text-zinc-500 mt-1">Es el nombre que ve quien recibe el correo. Vacío: se usa el nombre por defecto del sistema.</p>
+                    </div>
                     <div>
                       <label htmlFor="eventos-asunto-del-correo" className="text-xs text-emerald-500 block mb-1">Asunto del Correo</label>
                       <input id="eventos-asunto-del-correo"
@@ -1568,6 +1581,19 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
     <>{activeConfigTab === "email" && (
                 <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
                   <div>
+                    <label htmlFor="eventos-nombre-del-remitente-2" className="text-xs font-semibold text-emerald-500 block mb-1">Nombre del Remitente</label>
+                    <input id="eventos-nombre-del-remitente-2"
+                      type="text"
+                      maxLength={100}
+                      value={configForm.emailFrom}
+                      onChange={(e) => setConfigForm({ ...configForm, emailFrom: e.target.value })}
+                      placeholder="Ej: VIBES GROUP"
+                      className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-md bg-zinc-50 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-xs text-zinc-500 mt-1">Es el nombre que ve quien recibe el correo. Vacío: se usa el nombre por defecto del sistema.</p>
+                  </div>
+
+                  <div>
                     <label htmlFor="eventos-asunto-del-correo-2" className="text-xs font-semibold text-emerald-500 block mb-1">Asunto del Correo</label>
                     <input id="eventos-asunto-del-correo-2"
                       type="text"
@@ -1723,7 +1749,7 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
 
                   <div className="border-t pt-3 border-zinc-100 dark:border-zinc-800">
                     <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">Servidor de Correo (SMTP)</p>
-                    <p className="text-xs text-zinc-500 mt-1">El correo de envío es único para todo el sistema y se configura con las variables SMTP_USER, SMTP_PASSWORD y SMTP_FROM del servidor.</p>
+                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo es única para todo el sistema y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
                   </div>
                 </div>
               )}</>
@@ -1771,7 +1797,7 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
         <div className="bg-white dark:bg-zinc-950 p-2.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="text-zinc-600 dark:text-emerald-500">
             <span className="text-emerald-500 font-semibold">De: </span>
-            <span className="font-bold text-zinc-750 dark:text-zinc-300">notificaciones@dmt.com</span>
+            <span className="font-bold text-zinc-750 dark:text-zinc-300">{getSenderName(configForm.emailFrom) || "Nombre por defecto del sistema"}</span>
             <br/>
             <span className="text-emerald-500 font-semibold">Asunto: </span>
             <span className="font-bold text-zinc-800 dark:text-zinc-200">

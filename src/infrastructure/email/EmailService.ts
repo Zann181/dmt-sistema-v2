@@ -2,6 +2,7 @@ import { Resend } from "resend"
 import nodemailer from "nodemailer"
 import sharp from "sharp"
 import { formatThousands } from "@/shared/utils/price"
+import { buildSender } from "@/shared/utils/emailSender"
 
 type EmailAttachment = {
   content: Buffer
@@ -72,14 +73,7 @@ export class EmailService {
     htmlContent: string,
     qrAttachmentBuffer?: Buffer,
     qrFileName?: string,
-    smtpConfig?: {
-      host?: string | null
-      port?: number | null
-      secure?: boolean
-      user?: string | null
-      pass?: string | null
-      from?: string | null
-    },
+    senderName?: string | null,
     extraAttachments?: Array<{
       content: Buffer
       filename: string
@@ -89,7 +83,7 @@ export class EmailService {
     }>
   ): Promise<any> {
     // Una sola cuenta de envío para todo el sistema: variables de entorno SMTP_*.
-    // El parámetro smtpConfig (campos SMTP guardados por evento) se ignora a propósito.
+    // Del evento solo se toma el nombre visible del remitente (senderName).
     const smtp = {
       host: process.env.SMTP_HOST || "smtp.gmail.com",
       port: Number(process.env.SMTP_PORT) || 587,
@@ -111,7 +105,7 @@ export class EmailService {
         })
 
         const mailOptions = {
-          from: smtp.from || smtp.user,
+          from: buildSender(smtp.from || smtp.user, senderName),
           to,
           subject,
           html: htmlContent,

@@ -23,7 +23,7 @@ Navegador ──► Vercel (iad1)  Next.js 16: páginas + /api/* como funciones 
 | `AUTH_SECRET` | **Manual, tipo Sensitive** | `openssl rand -base64 32`. Sin esto el login no funciona en producción |
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MEDIA_BASE_URL` | Manual | `https://dmt69.vercel.app`. Se usan en links de email/WhatsApp |
 | `NEXT_PUBLIC_TIMEZONE` | Manual (opcional) | `America/Bogota` |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Manual (opcional) | Valores por defecto. Cada evento tiene su propio remitente en la DB |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Manual (opcional) | Cuenta única de envío. `SMTP_FROM` da el nombre por defecto; cada evento puede cambiar solo el nombre en su plantilla de email |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Manual (opcional) | Login con Google |
 
 ## Límites de los planes gratuitos (y cómo los cuida el código)
