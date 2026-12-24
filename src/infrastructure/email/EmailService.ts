@@ -5,6 +5,7 @@ import { formatThousands } from "@/shared/utils/price"
 import { buildSender } from "@/shared/utils/emailSender"
 import { getEmailFont, getSmtpConfig } from "@/shared/utils/branchBrand"
 import { renderEmailLinks } from "@/shared/utils/emailLinks"
+import { isDarkColor, whiteBackgroundToTransparent } from "@/shared/utils/logoBackground"
 
 type EmailAttachment = {
   content: Buffer
@@ -212,6 +213,14 @@ export class EmailService {
     return { buffer, contentType, extension }
   }
 
+  /** PNG del logo sin su fondo blanco, si la cabecera es oscura y el logo lo permite. */
+  private static async fitLogoToHeader(png: Buffer, headerBg: string): Promise<Buffer> {
+    if (!isDarkColor(headerBg)) return png
+    const { data, info } = await sharp(png).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    if (!whiteBackgroundToTransparent(data, info.width, info.height)) return png
+    return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
+  }
+
   static async compileTemplate(
     event: any,
     attendeeName: string,
@@ -271,6 +280,7 @@ export class EmailService {
                 .resize({ height: size * 2, withoutEnlargement: false, kernel: "lanczos3" })
                 .png()
                 .toBuffer()
+              logoBuffer = await this.fitLogoToHeader(logoBuffer, headerBg)
               logoContentType = "image/png"
               logoExtension = "png"
             } catch (e) {
@@ -310,7 +320,7 @@ export class EmailService {
                 .toBuffer()
               const cid = "logo_image"
               attachments.push({
-                content: pngBuffer,
+                content: await this.fitLogoToHeader(pngBuffer, headerBg),
                 filename: "logo.png",
                 cid,
                 contentId: cid,
@@ -324,7 +334,7 @@ export class EmailService {
                 .toBuffer()
               const cid = "logo_image"
               attachments.push({
-                content: pngBuffer,
+                content: await this.fitLogoToHeader(pngBuffer, headerBg),
                 filename: "logo.png",
                 cid,
                 contentId: cid,
