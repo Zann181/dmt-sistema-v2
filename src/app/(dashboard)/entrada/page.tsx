@@ -33,6 +33,11 @@ const toTitleCase = (str: string): string => {
     .join(" ")
 }
 
+type StatusFilter = "all" | "checked" | "pending" | "no_email" | "inactive"
+
+// Sin correo no se le puede enviar el QR. Los ingresos del día no llevan QR: no cuentan.
+const lacksEmail = (a: any) => !a.inactiveAt && a.origin !== "EVENT_DAY" && !a.email
+
 export default function EntradaPage() {
   return (
     <Suspense
@@ -58,7 +63,7 @@ function EntradaContent() {
   const [searchInput, setSearchInput] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [filterCategoryId, setFilterCategoryId] = useState("")
-  const [filterStatus, setFilterStatus] = useState<"all" | "checked" | "pending" | "inactive">("all")
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>("all")
   const [pageSize, setPageSize] = useState(20)
   const [page, setPage] = useState(1)
 
@@ -861,7 +866,7 @@ function ScanTab({ checkInMutation, activeTab, isScanning, isOnline, startScanni
   )
 }
 
-function SearchTab({ activeTab, searchInput, setSearchInput, filterCategoryId, setFilterCategoryId, setPage, categories, filterStatus, setFilterStatus, isSuper, isLoading, attendees, expandedId, reactivateAttendeeMutation, checkInMutation, setExpandedId, handleWhatsAppShare, resendEmailMutation, confirmManualDeliveryMutation, startEditing, handleDeleteAttendee, attendeesTotal, page, pageSize, setPageSize, totalPages }: { activeTab: "search" | "scan" | "add" | "dashboard"; searchInput: string; setSearchInput: Dispatch<SetStateAction<string>>; filterCategoryId: string; setFilterCategoryId: Dispatch<SetStateAction<string>>; setPage: Dispatch<SetStateAction<number>>; categories: NoInfer<any[]> | undefined; filterStatus: "all" | "checked" | "pending" | "inactive"; setFilterStatus: Dispatch<SetStateAction<"all" | "checked" | "pending" | "inactive">>; isSuper: boolean; isLoading: boolean; attendees: any[] | undefined; expandedId: string | null; reactivateAttendeeMutation: UseMutationResult<any, any, any, any>; checkInMutation: UseMutationResult<any, any, any, any>; setExpandedId: Dispatch<SetStateAction<string | null>>; handleWhatsAppShare: (a: any) => void; resendEmailMutation: UseMutationResult<any, any, any, any>; confirmManualDeliveryMutation: UseMutationResult<any, any, any, any>; startEditing: (a: any) => void; handleDeleteAttendee: (a: any) => void; attendeesTotal: number; page: number; pageSize: number; setPageSize: Dispatch<SetStateAction<number>>; totalPages: number }) {
+function SearchTab({ activeTab, searchInput, setSearchInput, filterCategoryId, setFilterCategoryId, setPage, categories, filterStatus, setFilterStatus, isSuper, isLoading, attendees, expandedId, reactivateAttendeeMutation, checkInMutation, setExpandedId, handleWhatsAppShare, resendEmailMutation, confirmManualDeliveryMutation, startEditing, handleDeleteAttendee, attendeesTotal, page, pageSize, setPageSize, totalPages }: { activeTab: "search" | "scan" | "add" | "dashboard"; searchInput: string; setSearchInput: Dispatch<SetStateAction<string>>; filterCategoryId: string; setFilterCategoryId: Dispatch<SetStateAction<string>>; setPage: Dispatch<SetStateAction<number>>; categories: NoInfer<any[]> | undefined; filterStatus: StatusFilter; setFilterStatus: Dispatch<SetStateAction<StatusFilter>>; isSuper: boolean; isLoading: boolean; attendees: any[] | undefined; expandedId: string | null; reactivateAttendeeMutation: UseMutationResult<any, any, any, any>; checkInMutation: UseMutationResult<any, any, any, any>; setExpandedId: Dispatch<SetStateAction<string | null>>; handleWhatsAppShare: (a: any) => void; resendEmailMutation: UseMutationResult<any, any, any, any>; confirmManualDeliveryMutation: UseMutationResult<any, any, any, any>; startEditing: (a: any) => void; handleDeleteAttendee: (a: any) => void; attendeesTotal: number; page: number; pageSize: number; setPageSize: Dispatch<SetStateAction<number>>; totalPages: number }) {
   return (
     <>{activeTab === "search" && (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm overflow-hidden flex flex-col h-[calc(100dvh-13.5rem)] min-h-[360px] md:h-[600px] animate-in fade-in duration-200">
@@ -900,7 +905,7 @@ function SearchTab({ activeTab, searchInput, setSearchInput, filterCategoryId, s
                 <select
                   value={filterStatus}
                   onChange={(e) => {
-                    setFilterStatus(e.target.value as "all" | "checked" | "pending" | "inactive")
+                    setFilterStatus(e.target.value as StatusFilter)
                     setPage(1)
                   }}
                   title="Filtrar por estado"
@@ -909,6 +914,7 @@ function SearchTab({ activeTab, searchInput, setSearchInput, filterCategoryId, s
                   <option value="all">Estado</option>
                   <option value="checked">Ya ingresaron</option>
                   <option value="pending">No han ingresado</option>
+                  <option value="no_email">Sin correo</option>
                   {isSuper && <option value="inactive">Inactivos</option>}
                 </select>
               </div>
@@ -2717,7 +2723,7 @@ function useUpdateCategory({ newCatForm, queryClient, activeBranchId, activeEven
   return { updateCategoryMutation }
 }
 
-function useAttendeeData({ activeBranchId, activeEventId, searchQuery, filterCategoryId, filterStatus, page, pageSize, activeTab }: { activeBranchId: string | null; activeEventId: string | null; searchQuery: string; filterCategoryId: string; filterStatus: "all" | "checked" | "pending" | "inactive"; page: number; pageSize: number; activeTab: "search" | "add" | "scan" | "dashboard" }) {
+function useAttendeeData({ activeBranchId, activeEventId, searchQuery, filterCategoryId, filterStatus, page, pageSize, activeTab }: { activeBranchId: string | null; activeEventId: string | null; searchQuery: string; filterCategoryId: string; filterStatus: StatusFilter; page: number; pageSize: number; activeTab: "search" | "add" | "scan" | "dashboard" }) {
   const { data: attendeesResult, isLoading } = useQuery({
     queryKey: ["attendees", activeBranchId, activeEventId, searchQuery, filterCategoryId, filterStatus, page, pageSize],
     queryFn: async () => {
@@ -2813,6 +2819,7 @@ function AttendeeCards({ isLoading, attendees, expandedId, reactivateAttendeeMut
                         <p className="text-sm font-semibold leading-snug break-words">{a.name}</p>
                         <p className="text-xs text-emerald-500 mt-0.5 truncate">
                           {a.cc} · {a.category.name}
+                          {lacksEmail(a) && <span className="ml-1.5 text-red-600 dark:text-red-400 font-semibold">· Sin correo</span>}
                           {pendingDelivery && <span className="ml-1.5 text-amber-600 dark:text-amber-400 font-semibold">· Sin enviar</span>}
                           {inactive && <span className="ml-1.5 text-red-500 font-semibold">· Inactivo</span>}
                         </p>
@@ -2906,6 +2913,11 @@ function AttendeeTable({ isLoading, attendees, reactivateAttendeeMutation, check
                           <td className="px-4 py-2 font-medium">
                             <div className="flex items-center gap-2">
                               {a.name}
+                              {lacksEmail(a) && (
+                                <span className="text-red-700 dark:text-red-400 font-semibold text-[10px] bg-red-100 dark:bg-red-900/30 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                  Sin correo
+                                </span>
+                              )}
                               {pendingDelivery && (
                                 <span className="text-amber-700 dark:text-amber-400 font-semibold text-[10px] bg-amber-100 dark:bg-amber-900/30 px-1.5 py-0.5 rounded whitespace-nowrap">
                                   Sin enviar

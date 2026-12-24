@@ -108,7 +108,12 @@ export async function GET(req: Request) {
       } : {}),
       ...(categoryId ? { categoryId } : {}),
       ...(status === "checked" ? { hasCheckedIn: true } : {}),
-      ...(status === "pending" ? { hasCheckedIn: false } : {})
+      ...(status === "pending" ? { hasCheckedIn: false } : {}),
+      // Los ingresos del día no llevan QR ni correo: no cuentan como "sin correo".
+      // En AND para no pisar el OR de la búsqueda.
+      ...(status === "no_email"
+        ? { origin: { not: "EVENT_DAY" as const }, AND: [{ OR: [{ email: null }, { email: "" }] }] }
+        : {})
     }
 
     // Los pendientes de entrega ("Sin enviar" en amarillo) van primero en toda la
@@ -136,6 +141,7 @@ export async function GET(req: Request) {
       if (categoryId) conditions.push(Prisma.sql`"categoryId" = ${categoryId}`)
       if (status === "checked") conditions.push(Prisma.sql`"hasCheckedIn" = true`)
       if (status === "pending") conditions.push(Prisma.sql`"hasCheckedIn" = false`)
+      if (status === "no_email") conditions.push(Prisma.sql`origin <> 'EVENT_DAY' AND (email IS NULL OR email = '')`)
 
       const orderedIdsQuery = prisma.$queryRaw`
         SELECT id FROM attendees
