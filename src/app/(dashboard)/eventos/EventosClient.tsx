@@ -10,7 +10,6 @@ import { getSenderName } from "@/shared/utils/emailSender"
 import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
 import { getEmailFont, getPublicOrigin } from "@/shared/utils/branchBrand"
 import { splitEmailLinks } from "@/shared/utils/emailLinks"
-import { isDarkColor, darkLogoToWhite } from "@/shared/utils/logoBackground"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
@@ -1785,36 +1784,10 @@ function resolveEmailPreviewTheme(configForm: any) {
 
 type EmailPreviewTheme = ReturnType<typeof resolveEmailPreviewTheme>
 
-// Logo negro pasado a blanco y sin fondo como data URL, o "" si se debe mostrar tal cual.
-async function fitLogoToDark(href: string): Promise<string> {
-  const img = new Image()
-  img.src = href
-  await img.decode()
-  const canvas = document.createElement("canvas")
-  canvas.height = 300
-  canvas.width = Math.max(1, Math.round((300 * img.naturalWidth) / img.naturalHeight))
-  const ctx = canvas.getContext("2d")
-  if (!ctx) return ""
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  if (!darkLogoToWhite(pixels.data, canvas.width, canvas.height)) return ""
-  ctx.putImageData(pixels, 0, 0)
-  return canvas.toDataURL()
-}
-
 function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplates, effectiveEmailLogoHref, selectedEvent, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref }: { configForm: any; setConfigForm: Dispatch<any>; replacePreviewTemplates: (text: string) => string; effectiveEmailLogoHref: string; selectedEvent: Event; effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
   const theme = resolveEmailPreviewTheme(configForm)
   const font = getEmailFont(selectedEvent.branchId)
   const editable = { configForm, setConfigForm, replacePreviewTemplates }
-  const { data: logoOnHeader } = useQuery({
-    queryKey: ["email-logo", effectiveEmailLogoHref],
-    queryFn: () => fitLogoToDark(effectiveEmailLogoHref),
-    // Igual que el correo: solo logos guardados en la base y sobre cabecera oscura
-    enabled: effectiveEmailLogoHref.startsWith("data:") && isDarkColor(theme.header),
-    staleTime: Infinity,
-    retry: false,
-    select: (href) => (isDarkColor(theme.header) ? href : ""),
-  })
 
   return (
     <div className="w-full flex flex-col space-y-3">
@@ -1852,7 +1825,7 @@ function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplat
             <div className="p-4 flex flex-col items-center justify-center min-h-[60px]" style={{ backgroundColor: theme.header }}>
               {effectiveEmailLogoHref ? (
                 <img
-                  src={getValidImageUrl(logoOnHeader || effectiveEmailLogoHref)}
+                  src={getValidImageUrl(effectiveEmailLogoHref)}
                   alt="Logo"
                   style={{ height: `${configForm.emailLogoSize || 80}px`, maxWidth: '100%', objectFit: 'contain' }}
                 />

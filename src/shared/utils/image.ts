@@ -44,7 +44,8 @@ export function processImageToSvg(file: File, maxDim: number = 500, quality: num
             return
           }
 
-          // Draw the image onto the canvas
+          // Draw the image onto the canvas (high quality: logos shrink a lot and have fine lines)
+          ctx.imageSmoothingQuality = "high"
           ctx.drawImage(img, 0, 0, w, h)
 
           // Export as compressed WebP (supports transparency, lightweight, no PNG)

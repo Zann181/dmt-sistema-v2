@@ -252,7 +252,7 @@ export function SucursalesClient({ initialBranches }: { initialBranches: Branch[
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const resultStr = await processImageToSvg(file, 150)
+      const resultStr = await processImageToSvg(file, 500, 0.9)
       setForm((prev) => ({ ...prev, logoUrl: resultStr }))
     } catch (err: any) {
       setErrorMsg(err.message)
@@ -1292,7 +1292,7 @@ function CreateBranchLogo({ createForm, setCreateForm, renderSvgLogo }: { create
                         const file = e.target.files?.[0]
                         if (!file) return
                         try {
-                          const resultStr = await processImageToSvg(file, 150)
+                          const resultStr = await processImageToSvg(file, 500, 0.9)
                           setCreateForm((prev: any) => ({ ...prev, logoUrl: resultStr }))
                         } catch (err: any) {
                           // Ignore
