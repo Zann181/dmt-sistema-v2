@@ -618,6 +618,23 @@ export class EmailService {
 
                 ${introText}
 
+                <!-- QR Code -->
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; border-top: 1px solid ${borderColor}; padding-top: 24px; text-align: center; font-family: ${font.family};">
+                  <tr>
+                    <td align="center">
+                      <p class="email-text" style="font-weight: bold; font-size: 12px; margin-top: 0; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1.5px; color: ${textColor};">${qrTitle}</p>
+                      <div style="display: inline-block; padding: 14px; background-color: #ffffff; border: 1px solid ${borderColor}; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                        <img src="cid:acceso_qr.png" alt="Código QR" width="260" height="260" style="display: block;" />
+                      </div>
+                      <p class="email-muted" style="font-size: 10px; color: ${mutedColor}; margin-top: 12px; margin-bottom: 0; max-width: 280px; line-height: 1.4;">${qrNote}</p>
+                    </td>
+                  </tr>
+                </table>
+
+                ${flyerHtml}
+                ${bodyHtml}
+                ${warningHtml}
+
                 <!-- Event Details -->
                 <table class="email-section" width="100%" border="0" cellspacing="0" cellpadding="16" style="background-color: ${sectionBg}; border: 1px solid ${borderColor}; border-radius: 8px; color: ${textColor}; margin-top: 20px; font-family: ${font.family};">
                   <tr>
@@ -643,23 +660,6 @@ export class EmailService {
                         </tr>
                       </table>
                       ` : ""}
-                    </td>
-                  </tr>
-                </table>
-
-                ${flyerHtml}
-                ${bodyHtml}
-                ${warningHtml}
-
-                <!-- QR Code -->
-                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; border-top: 1px solid ${borderColor}; padding-top: 24px; text-align: center; font-family: ${font.family};">
-                  <tr>
-                    <td align="center">
-                      <p class="email-text" style="font-weight: bold; font-size: 12px; margin-top: 0; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1.5px; color: ${textColor};">${qrTitle}</p>
-                      <div style="display: inline-block; padding: 14px; background-color: #ffffff; border: 1px solid ${borderColor}; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
-                        <img src="cid:acceso_qr.png" alt="Código QR" width="260" height="260" style="display: block;" />
-                      </div>
-                      <p class="email-muted" style="font-size: 10px; color: ${mutedColor}; margin-top: 12px; margin-bottom: 0; max-width: 280px; line-height: 1.4;">${qrNote}</p>
                     </td>
                   </tr>
                 </table>

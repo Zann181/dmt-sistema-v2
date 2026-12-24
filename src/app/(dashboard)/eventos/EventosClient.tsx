@@ -1845,6 +1845,7 @@ function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplat
                 <EmailEditable {...editable} field="emailIntro" linkColor={theme.accent} />
               </p>
 
+              <EmailQrBlock {...editable} theme={theme} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />
               {configForm.flyerUrl && (
                 <div className="w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 my-2">
                   <img
@@ -1855,10 +1856,10 @@ function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplat
                 </div>
               )}
 
-              <EmailEventDetails {...editable} theme={theme} />
               <EmailMessageBlock {...editable} theme={theme} />
               <EmailWarningBlock {...editable} theme={theme} />
-              <EmailQrBlock {...editable} theme={theme} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />
+              <EmailEventDetails {...editable} theme={theme} />
+              <EmailClosingBlock {...editable} theme={theme} />
               <EmailFooterBlock {...editable} theme={theme} />
             </div>
           </div>
@@ -2050,13 +2051,17 @@ function EmailQrBlock({ theme, effectiveLogoScale, effectiveLogoUrl, effectiveLo
       <p className="w-full text-[10px]" style={{ color: theme.muted }}>
         <EmailEditable {...editable} field="emailQrNote" fallback="Presenta este código en la entrada del evento." />
       </p>
+    </div>
+  )
+}
 
-      <div className="w-full text-center pt-2 space-y-1">
-        <p className="font-semibold text-xs"><EmailEditable {...editable} field="emailClosingText" fallback="Nos vemos pronto!" /></p>
-        <p className="font-bold text-xs uppercase tracking-wider" style={{ color: theme.signature }}>
-          <EmailEditable {...editable} field="emailTeamSignature" fallback="{nombre_sucursal}" />
-        </p>
-      </div>
+function EmailClosingBlock({ theme, ...editable }: EmailBlockProps) {
+  return (
+    <div className="w-full text-center pt-2 space-y-1">
+      <p className="font-semibold text-xs"><EmailEditable {...editable} field="emailClosingText" fallback="Nos vemos pronto!" /></p>
+      <p className="font-bold text-xs uppercase tracking-wider" style={{ color: theme.signature }}>
+        <EmailEditable {...editable} field="emailTeamSignature" fallback="{nombre_sucursal}" />
+      </p>
     </div>
   )
 }
