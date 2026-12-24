@@ -8,7 +8,8 @@ import { useContextStore } from "@/stores/contextStore"
 import { processImageToSvg } from "@/shared/utils/image"
 import { getSenderName } from "@/shared/utils/emailSender"
 import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
-import { getPublicOrigin } from "@/shared/utils/branchBrand"
+import { getEmailFont, getPublicOrigin } from "@/shared/utils/branchBrand"
+import { splitEmailLinks } from "@/shared/utils/emailLinks"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
@@ -1714,6 +1715,7 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
                       className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-md bg-zinc-50 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs"
                       rows={4}
                     />
+                    <p className="text-xs text-zinc-500 mt-1">Para un enlace con nombre escribe [Nombre](https://...). Los perfiles de Instagram se muestran como @usuario.</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 border-t pt-3 border-zinc-100 dark:border-zinc-800">
@@ -1784,9 +1786,11 @@ type EmailPreviewTheme = ReturnType<typeof resolveEmailPreviewTheme>
 
 function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEmailLogoHref, selectedEvent, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref }: { configForm: any; replacePreviewTemplates: (text: string) => string; effectiveEmailLogoHref: string; selectedEvent: Event; effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
   const theme = resolveEmailPreviewTheme(configForm)
+  const font = getEmailFont(selectedEvent.branchId)
 
   return (
     <div className="w-full flex flex-col space-y-3">
+      {font.stylesheet && <link rel="stylesheet" href={font.stylesheet} precedence="default" />}
       <h4 className="text-sm font-bold text-emerald-500 uppercase tracking-wider text-center">Vista Previa Plantilla Email</h4>
 
       <div
@@ -1828,14 +1832,14 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
               )}
             </div>
 
-            <div className="p-4 space-y-4" style={{ color: theme.text }}>
+            <div className="p-4 space-y-4" style={{ color: theme.text, ...(font.stylesheet ? { fontFamily: font.family, zoom: font.scale } : {}) }}>
               <h1 className="text-base font-bold tracking-tight" style={{ color: theme.title }}>
                 {replacePreviewTemplates(configForm.emailHeading || "Hola {nombre_asistente}")}
               </h1>
 
               {configForm.emailIntro && (
                 <p className="whitespace-pre-line" style={{ color: theme.muted }}>
-                  {replacePreviewTemplates(configForm.emailIntro)}
+                  <EmailLinkedText text={replacePreviewTemplates(configForm.emailIntro)} color={theme.accent} />
                 </p>
               )}
 
@@ -1863,6 +1867,12 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
 }
 
 type EmailBlockProps = { configForm: any; theme: EmailPreviewTheme; replacePreviewTemplates: (text: string) => string }
+
+function EmailLinkedText({ text, color }: { text: string; color: string }) {
+  return splitEmailLinks(text).map((p, i) =>
+    p.url ? <a key={i} href={p.url} target="_blank" rel="noreferrer" className="font-bold" style={{ color }}>{p.text}</a> : p.text
+  )
+}
 
 function EmailEventDetails({ configForm, theme, replacePreviewTemplates }: EmailBlockProps) {
   return (
@@ -1904,7 +1914,7 @@ function EmailMessageBlock({ configForm, theme, replacePreviewTemplates }: Email
           {configForm.emailMessageTitle}
         </p>
       )}
-      <p>{replacePreviewTemplates(configForm.emailBody)}</p>
+      <p><EmailLinkedText text={replacePreviewTemplates(configForm.emailBody)} color={theme.accent} /></p>
     </div>
   )
 }
@@ -1919,7 +1929,7 @@ function EmailWarningBlock({ configForm, theme, replacePreviewTemplates }: Email
         ⚠️ {configForm.emailWarningTitle || "Importante"}
       </p>
       <p className="text-[11px] leading-relaxed">
-        {replacePreviewTemplates(configForm.emailWarningText)}
+        <EmailLinkedText text={replacePreviewTemplates(configForm.emailWarningText)} color={theme.accent} />
       </p>
     </div>
   )

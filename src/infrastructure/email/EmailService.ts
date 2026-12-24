@@ -3,7 +3,8 @@ import nodemailer from "nodemailer"
 import sharp from "sharp"
 import { formatThousands } from "@/shared/utils/price"
 import { buildSender } from "@/shared/utils/emailSender"
-import { getSmtpConfig } from "@/shared/utils/branchBrand"
+import { getEmailFont, getSmtpConfig } from "@/shared/utils/branchBrand"
+import { renderEmailLinks } from "@/shared/utils/emailLinks"
 
 type EmailAttachment = {
   content: Buffer
@@ -237,6 +238,7 @@ export class EmailService {
     const borderColor = event.emailBorderColor || "#1f1f26"
     const sectionBg = event.emailSectionBackgroundColor || "#060608"
     const warningBg = event.emailWarningBackgroundColor || "#1c0d0d"
+    const font = getEmailFont(event.branchId)
 
     // Logo, marca de agua y flyer solo dependen del evento: se procesan con sharp una
     // vez y se reutilizan para cada asistente (antes se recalculaban en cada correo).
@@ -513,7 +515,7 @@ export class EmailService {
     }
 
     const heading = replaceTemplates(event.emailHeading || "Hola {nombre_asistente}")
-    const introText = event.emailIntro ? `<p style="white-space: pre-line; margin-top: 0; color: ${mutedColor}; font-size: 13px; line-height: 1.6; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">${replaceTemplates(event.emailIntro)}</p>` : ""
+    const introText = event.emailIntro ? `<p style="white-space: pre-line; margin-top: 0; color: ${mutedColor}; font-size: 13px; line-height: 1.6; font-family: ${font.family};">${renderEmailLinks(replaceTemplates(event.emailIntro), accentColor)}</p>` : ""
 
     const dateText = replaceTemplates(event.emailDateText || "{fecha_evento}")
     const timeText = replaceTemplates(event.emailTimeText || "{hora_evento}")
@@ -521,9 +523,9 @@ export class EmailService {
     let bodyHtml = ""
     if (event.emailBody) {
       bodyHtml = `
-        <div style="padding-top: 20px; border-top: 1px dashed ${borderColor}; margin-top: 20px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+        <div style="padding-top: 20px; border-top: 1px dashed ${borderColor}; margin-top: 20px; font-family: ${font.family};">
           ${event.emailMessageTitle ? `<p style="font-weight: bold; font-size: 11px; text-transform: uppercase; margin-bottom: 8px; color: ${accentColor}; letter-spacing: 1.5px;">// ${event.emailMessageTitle}</p>` : ""}
-          <p style="white-space: pre-line; margin-top: 0; color: ${textColor}; font-size: 13px; line-height: 1.6;">${replaceTemplates(event.emailBody)}</p>
+          <p style="white-space: pre-line; margin-top: 0; color: ${textColor}; font-size: 13px; line-height: 1.6;">${renderEmailLinks(replaceTemplates(event.emailBody), accentColor)}</p>
         </div>
       `
     }
@@ -531,12 +533,12 @@ export class EmailService {
     let warningHtml = ""
     if (event.emailWarningText) {
       warningHtml = `
-        <div style="padding: 14px; border-radius: 8px; background-color: ${warningBg}; border-left: 2px solid ${accentColor}; margin-top: 20px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+        <div style="padding: 14px; border-radius: 8px; background-color: ${warningBg}; border-left: 2px solid ${accentColor}; margin-top: 20px; font-family: ${font.family};">
           <p style="font-weight: bold; color: ${accentColor}; font-size: 10px; text-transform: uppercase; margin: 0 0 6px 0; letter-spacing: 1.5px;">
             ⚠️ ${event.emailWarningTitle || "Importante"}
           </p>
           <p style="margin: 0; color: ${textColor}; font-size: 11px; line-height: 1.5;">
-            ${replaceTemplates(event.emailWarningText)}
+            ${renderEmailLinks(replaceTemplates(event.emailWarningText), accentColor)}
           </p>
         </div>
       `
@@ -551,7 +553,7 @@ export class EmailService {
     const footerText = event.emailFooter ? `<p style="margin: 0 0 5px 0; color: ${mutedColor};">${replaceTemplates(event.emailFooter)}</p>` : ""
     const legalText = event.emailLegalNote ? `<p style="margin: 0; font-weight: 600; font-size: 8px; color: ${mutedColor};">${replaceTemplates(event.emailLegalNote)}</p>` : ""
 
-    const html = `
+    const template = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -559,7 +561,8 @@ export class EmailService {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>${event.name}</title>
+  <title>${event.name}</title>${font.stylesheet ? `
+  <!--[if !mso]><!--><link rel="stylesheet" href="${font.stylesheet.replace(/&/g, "&amp;")}"><!--<![endif]-->` : ""}
   <style>
     :root { color-scheme: light dark; supported-color-schemes: light dark; }
     @media (prefers-color-scheme: dark) {
@@ -608,12 +611,12 @@ export class EmailService {
               ` : ""}
 
               <div style="position: relative; z-index: 1;">
-                <h1 class="email-title" style="font-size: 18px; font-weight: bold; margin-top: 0; margin-bottom: 14px; letter-spacing: -0.025em; color: ${titleColor}; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">${heading}</h1>
+                <h1 class="email-title" style="font-size: 18px; font-weight: bold; margin-top: 0; margin-bottom: 14px; letter-spacing: -0.025em; color: ${titleColor}; font-family: ${font.family};">${heading}</h1>
 
                 ${introText}
 
                 <!-- Event Details -->
-                <table class="email-section" width="100%" border="0" cellspacing="0" cellpadding="16" style="background-color: ${sectionBg}; border: 1px solid ${borderColor}; border-radius: 8px; color: ${textColor}; margin-top: 20px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                <table class="email-section" width="100%" border="0" cellspacing="0" cellpadding="16" style="background-color: ${sectionBg}; border: 1px solid ${borderColor}; border-radius: 8px; color: ${textColor}; margin-top: 20px; font-family: ${font.family};">
                   <tr>
                     <td>
                       <p class="email-accent" style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin: 0 0 8px 0; letter-spacing: 2px;">
@@ -632,7 +635,7 @@ export class EmailService {
                       <table border="0" cellspacing="0" cellpadding="0" style="margin-top: 12px;">
                         <tr>
                           <td align="center" bgcolor="${accentColor}" style="border-radius: 6px; background-color: ${accentColor};">
-                            <a href="${event.mapsUrl}" target="_blank" style="display: inline-block; padding: 10px 18px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: ${emailBg}; text-decoration: none; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">📍 ${event.mapsLabel || "Abrir en Google Maps"}</a>
+                            <a href="${event.mapsUrl}" target="_blank" style="display: inline-block; padding: 10px 18px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: ${emailBg}; text-decoration: none; border-radius: 6px; font-family: ${font.family};">📍 ${event.mapsLabel || "Abrir en Google Maps"}</a>
                           </td>
                         </tr>
                       </table>
@@ -646,7 +649,7 @@ export class EmailService {
                 ${warningHtml}
 
                 <!-- QR Code -->
-                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; border-top: 1px solid ${borderColor}; padding-top: 24px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; border-top: 1px solid ${borderColor}; padding-top: 24px; text-align: center; font-family: ${font.family};">
                   <tr>
                     <td align="center">
                       <p class="email-text" style="font-weight: bold; font-size: 12px; margin-top: 0; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1.5px; color: ${textColor};">${qrTitle}</p>
@@ -659,7 +662,7 @@ export class EmailService {
                 </table>
 
               <!-- Closing -->
-              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; text-align: center; font-family: ${font.family};">
                 <tr>
                   <td>
                     <p class="email-text" style="font-weight: 500; font-size: 13px; margin: 0 0 6px 0; color: ${textColor};">${closingText}</p>
@@ -675,7 +678,7 @@ export class EmailService {
           <!-- Footer -->
           ${event.emailFooter ? `
           <tr>
-            <td class="email-wrap email-muted" align="center" style="background-color: ${emailBg}; padding: 20px 10px; border-top: 1px solid ${borderColor}; text-align: center; color: ${mutedColor}; font-size: 9px; line-height: 1.5; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+            <td class="email-wrap email-muted" align="center" style="background-color: ${emailBg}; padding: 20px 10px; border-top: 1px solid ${borderColor}; text-align: center; color: ${mutedColor}; font-size: 9px; line-height: 1.5; font-family: ${font.family};">
               ${footerText}
               ${legalText}
             </td>
@@ -688,6 +691,10 @@ export class EmailService {
 </body>
 </html>
     `
+
+    const html = font.scale === 1
+      ? template
+      : template.replace(/font-size: (\d+)px/g, (_, px) => `font-size: ${Math.round(Number(px) * font.scale)}px`)
 
     return { html, attachments }
   }
