@@ -1620,8 +1620,8 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
 
                     <div>
                       <label htmlFor="eventos-titulo-del-mensaje-heading" className="text-xs font-semibold text-emerald-500 block mb-1">Título del Mensaje (Heading)</label>
-                      <input id="eventos-titulo-del-mensaje-heading"
-                        type="text"
+                      <textarea id="eventos-titulo-del-mensaje-heading"
+                        rows={2}
                         value={configForm.emailHeading}
                         onChange={(e) => setConfigForm({ ...configForm, emailHeading: e.target.value })}
                         placeholder="Hola {nombre_asistente}"
@@ -1721,8 +1721,8 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
                   <div className="grid grid-cols-2 gap-3 border-t pt-3 border-zinc-100 dark:border-zinc-800">
                     <div>
                       <label htmlFor="eventos-titulo-de-advertencia-2" className="text-xs font-semibold text-emerald-500 block mb-1">Título de Advertencia</label>
-                      <input id="eventos-titulo-de-advertencia-2"
-                        type="text"
+                      <textarea id="eventos-titulo-de-advertencia-2"
+                        rows={2}
                         value={configForm.emailWarningTitle}
                         onChange={(e) => setConfigForm({ ...configForm, emailWarningTitle: e.target.value })}
                         className="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-md bg-zinc-50 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1731,8 +1731,8 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
 
                     <div>
                       <label htmlFor="eventos-firma-de-equipo-2" className="text-xs font-semibold text-emerald-500 block mb-1">Firma de Equipo</label>
-                      <input id="eventos-firma-de-equipo-2"
-                        type="text"
+                      <textarea id="eventos-firma-de-equipo-2"
+                        rows={2}
                         value={configForm.emailTeamSignature}
                         onChange={(e) => setConfigForm({ ...configForm, emailTeamSignature: e.target.value })}
                         placeholder="Equipo {nombre_evento}"
@@ -1794,7 +1794,7 @@ function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplat
       {font.stylesheet && <link rel="stylesheet" href={font.stylesheet} precedence="default" />}
       <h4 className="text-sm font-bold text-emerald-500 uppercase tracking-wider text-center">Vista Previa Plantilla Email</h4>
       <p className="text-xs text-zinc-500 text-center">
-        Haz clic en cualquier texto para editarlo. Las variables como {"{nombre_asistente}"} se reemplazan al enviar.
+        Haz clic en cualquier texto para editarlo. Las variables como {"{nombre_asistente}"} se reemplazan al enviar. Enter baja de línea.
       </p>
 
       <div
@@ -1875,23 +1875,23 @@ type EmailBlockProps = EmailEditProps & { theme: EmailPreviewTheme }
 const EMAIL_EDITABLE_FIELDS = {
   emailFrom: { label: "Nombre del remitente", max: 180 },
   emailSubject: { label: "Asunto", max: 180 },
-  emailHeading: { label: "Saludo", max: 180 },
+  emailHeading: { label: "Saludo", max: 180, multiline: true },
   emailIntro: { label: "Introducción", multiline: true },
-  emailDetailsTitle: { label: "Título de detalles", max: 140 },
-  emailDateText: { label: "Fecha", max: 180 },
-  emailTimeText: { label: "Hora", max: 120 },
+  emailDetailsTitle: { label: "Título de detalles", max: 140, multiline: true },
+  emailDateText: { label: "Fecha", max: 180, multiline: true },
+  emailTimeText: { label: "Hora", max: 120, multiline: true },
   venueName: { label: "Lugar", max: 220 },
   mapsLabel: { label: "Botón del mapa", max: 120 },
-  emailMessageTitle: { label: "Título del mensaje", max: 140 },
+  emailMessageTitle: { label: "Título del mensaje", max: 140, multiline: true },
   emailBody: { label: "Mensaje", multiline: true },
-  emailWarningTitle: { label: "Título de la advertencia", max: 140 },
+  emailWarningTitle: { label: "Título de la advertencia", max: 140, multiline: true },
   emailWarningText: { label: "Advertencia", multiline: true },
-  emailQrTitle: { label: "Título del QR", max: 180 },
-  emailQrNote: { label: "Nota del QR", max: 220 },
-  emailClosingText: { label: "Despedida", max: 220 },
-  emailTeamSignature: { label: "Firma", max: 220 },
-  emailFooter: { label: "Pie del correo", max: 220 },
-  emailLegalNote: { label: "Nota final", max: 220 },
+  emailQrTitle: { label: "Título del QR", max: 180, multiline: true },
+  emailQrNote: { label: "Nota del QR", max: 220, multiline: true },
+  emailClosingText: { label: "Despedida", max: 220, multiline: true },
+  emailTeamSignature: { label: "Firma", max: 220, multiline: true },
+  emailFooter: { label: "Pie del correo", max: 220, multiline: true },
+  emailLegalNote: { label: "Nota final", max: 220, multiline: true },
 } satisfies Record<string, { label: string; max?: number; multiline?: boolean }>
 
 /**
@@ -1911,7 +1911,7 @@ function EmailEditable({ field, fallback, linkColor, configForm, setConfigForm, 
       <textarea
         autoFocus
         aria-label={label}
-        rows={multiline ? Math.max(3, value.split("\n").length) : 1}
+        rows={value.split("\n").length}
         maxLength={max}
         value={value}
         placeholder={fallback}
@@ -1946,7 +1946,7 @@ function EmailEditable({ field, fallback, linkColor, configForm, setConfigForm, 
           setOriginal(value)
         }
       }}
-      className="cursor-text rounded-sm outline-1 outline-dashed outline-transparent hover:outline-indigo-400 focus-visible:outline-indigo-500 transition-colors"
+      className="cursor-text whitespace-pre-line rounded-sm outline-1 outline-dashed outline-transparent hover:outline-indigo-400 focus-visible:outline-indigo-500 transition-colors"
     >
       {!shown.trim() ? <em className="opacity-60">+ {label} (vacío, no se envía)</em> : linkColor ? <EmailLinkedText text={shown} color={linkColor} /> : shown}
     </span>

@@ -514,17 +514,20 @@ export class EmailService {
       return result
     }
 
-    const heading = replaceTemplates(event.emailHeading || "Hola {nombre_asistente}")
+    // Con <br> y no solo white-space: Outlook ignora pre-line
+    const replaceMultiline = (text: string) => replaceTemplates(text).replace(/\r?\n/g, "<br>")
+
+    const heading = replaceMultiline(event.emailHeading || "Hola {nombre_asistente}")
     const introText = event.emailIntro ? `<p style="white-space: pre-line; margin-top: 0; color: ${mutedColor}; font-size: 13px; line-height: 1.6; font-family: ${font.family};">${renderEmailLinks(replaceTemplates(event.emailIntro), accentColor)}</p>` : ""
 
-    const dateText = replaceTemplates(event.emailDateText || "{fecha_evento}")
-    const timeText = replaceTemplates(event.emailTimeText || "{hora_evento}")
+    const dateText = replaceMultiline(event.emailDateText || "{fecha_evento}")
+    const timeText = replaceMultiline(event.emailTimeText || "{hora_evento}")
 
     let bodyHtml = ""
     if (event.emailBody) {
       bodyHtml = `
         <div style="padding-top: 20px; border-top: 1px dashed ${borderColor}; margin-top: 20px; font-family: ${font.family};">
-          ${event.emailMessageTitle ? `<p style="font-weight: bold; font-size: 11px; text-transform: uppercase; margin-bottom: 8px; color: ${accentColor}; letter-spacing: 1.5px;">// ${replaceTemplates(event.emailMessageTitle)}</p>` : ""}
+          ${event.emailMessageTitle ? `<p style="font-weight: bold; font-size: 11px; text-transform: uppercase; margin-bottom: 8px; color: ${accentColor}; letter-spacing: 1.5px;">// ${replaceMultiline(event.emailMessageTitle)}</p>` : ""}
           <p style="white-space: pre-line; margin-top: 0; color: ${textColor}; font-size: 13px; line-height: 1.6;">${renderEmailLinks(replaceTemplates(event.emailBody), accentColor)}</p>
         </div>
       `
@@ -535,21 +538,21 @@ export class EmailService {
       warningHtml = `
         <div style="padding: 14px; border-radius: 8px; background-color: ${warningBg}; border-left: 2px solid ${accentColor}; margin-top: 20px; font-family: ${font.family};">
           <p style="font-weight: bold; color: ${accentColor}; font-size: 10px; text-transform: uppercase; margin: 0 0 6px 0; letter-spacing: 1.5px;">
-            ⚠️ ${replaceTemplates(event.emailWarningTitle || "Importante")}
+            ⚠️ ${replaceMultiline(event.emailWarningTitle || "Importante")}
           </p>
           <p style="white-space: pre-line; margin: 0; color: ${textColor}; font-size: 11px; line-height: 1.5;">${renderEmailLinks(replaceTemplates(event.emailWarningText), accentColor)}</p>
         </div>
       `
     }
 
-    const qrTitle = replaceTemplates(event.emailQrTitle || "Tu código QR de acceso")
-    const qrNote = replaceTemplates(event.emailQrNote || "Presenta este código en la entrada del evento.")
+    const qrTitle = replaceMultiline(event.emailQrTitle || "Tu código QR de acceso")
+    const qrNote = replaceMultiline(event.emailQrNote || "Presenta este código en la entrada del evento.")
 
-    const closingText = replaceTemplates(event.emailClosingText || "Nos vemos pronto!")
-    const teamSignature = replaceTemplates(event.emailTeamSignature || "{nombre_sucursal}")
+    const closingText = replaceMultiline(event.emailClosingText || "Nos vemos pronto!")
+    const teamSignature = replaceMultiline(event.emailTeamSignature || "{nombre_sucursal}")
 
-    const footerText = event.emailFooter ? `<p style="margin: 0 0 5px 0; color: ${mutedColor};">${replaceTemplates(event.emailFooter)}</p>` : ""
-    const legalText = event.emailLegalNote ? `<p style="margin: 0; font-weight: 600; font-size: 8px; color: ${mutedColor};">${replaceTemplates(event.emailLegalNote)}</p>` : ""
+    const footerText = event.emailFooter ? `<p style="margin: 0 0 5px 0; color: ${mutedColor};">${replaceMultiline(event.emailFooter)}</p>` : ""
+    const legalText = event.emailLegalNote ? `<p style="margin: 0; font-weight: 600; font-size: 8px; color: ${mutedColor};">${replaceMultiline(event.emailLegalNote)}</p>` : ""
 
     const template = `
 <!DOCTYPE html>
@@ -618,7 +621,7 @@ export class EmailService {
                   <tr>
                     <td>
                       <p class="email-accent" style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin: 0 0 8px 0; letter-spacing: 2px;">
-                        // ${replaceTemplates(event.emailDetailsTitle || "Detalles del Evento")}
+                        // ${replaceMultiline(event.emailDetailsTitle || "Detalles del Evento")}
                       </p>
                       <p class="email-text" style="font-size: 14px; font-weight: bold; margin: 0 0 6px 0; color: ${textColor};">
                         ${dateText}
