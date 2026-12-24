@@ -524,7 +524,7 @@ export class EmailService {
     if (event.emailBody) {
       bodyHtml = `
         <div style="padding-top: 20px; border-top: 1px dashed ${borderColor}; margin-top: 20px; font-family: ${font.family};">
-          ${event.emailMessageTitle ? `<p style="font-weight: bold; font-size: 11px; text-transform: uppercase; margin-bottom: 8px; color: ${accentColor}; letter-spacing: 1.5px;">// ${event.emailMessageTitle}</p>` : ""}
+          ${event.emailMessageTitle ? `<p style="font-weight: bold; font-size: 11px; text-transform: uppercase; margin-bottom: 8px; color: ${accentColor}; letter-spacing: 1.5px;">// ${replaceTemplates(event.emailMessageTitle)}</p>` : ""}
           <p style="white-space: pre-line; margin-top: 0; color: ${textColor}; font-size: 13px; line-height: 1.6;">${renderEmailLinks(replaceTemplates(event.emailBody), accentColor)}</p>
         </div>
       `
@@ -535,19 +535,17 @@ export class EmailService {
       warningHtml = `
         <div style="padding: 14px; border-radius: 8px; background-color: ${warningBg}; border-left: 2px solid ${accentColor}; margin-top: 20px; font-family: ${font.family};">
           <p style="font-weight: bold; color: ${accentColor}; font-size: 10px; text-transform: uppercase; margin: 0 0 6px 0; letter-spacing: 1.5px;">
-            ⚠️ ${event.emailWarningTitle || "Importante"}
+            ⚠️ ${replaceTemplates(event.emailWarningTitle || "Importante")}
           </p>
-          <p style="margin: 0; color: ${textColor}; font-size: 11px; line-height: 1.5;">
-            ${renderEmailLinks(replaceTemplates(event.emailWarningText), accentColor)}
-          </p>
+          <p style="white-space: pre-line; margin: 0; color: ${textColor}; font-size: 11px; line-height: 1.5;">${renderEmailLinks(replaceTemplates(event.emailWarningText), accentColor)}</p>
         </div>
       `
     }
 
-    const qrTitle = event.emailQrTitle || "Tu código QR de acceso"
-    const qrNote = event.emailQrNote || "Presenta este código en la entrada del evento."
+    const qrTitle = replaceTemplates(event.emailQrTitle || "Tu código QR de acceso")
+    const qrNote = replaceTemplates(event.emailQrNote || "Presenta este código en la entrada del evento.")
 
-    const closingText = event.emailClosingText || "Nos vemos pronto!"
+    const closingText = replaceTemplates(event.emailClosingText || "Nos vemos pronto!")
     const teamSignature = replaceTemplates(event.emailTeamSignature || "{nombre_sucursal}")
 
     const footerText = event.emailFooter ? `<p style="margin: 0 0 5px 0; color: ${mutedColor};">${replaceTemplates(event.emailFooter)}</p>` : ""
@@ -620,7 +618,7 @@ export class EmailService {
                   <tr>
                     <td>
                       <p class="email-accent" style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin: 0 0 8px 0; letter-spacing: 2px;">
-                        // ${event.emailDetailsTitle || "Detalles del Evento"}
+                        // ${replaceTemplates(event.emailDetailsTitle || "Detalles del Evento")}
                       </p>
                       <p class="email-text" style="font-size: 14px; font-weight: bold; margin: 0 0 6px 0; color: ${textColor};">
                         ${dateText}
@@ -676,7 +674,7 @@ export class EmailService {
           </tr>
           
           <!-- Footer -->
-          ${event.emailFooter ? `
+          ${footerText || legalText ? `
           <tr>
             <td class="email-wrap email-muted" align="center" style="background-color: ${emailBg}; padding: 20px 10px; border-top: 1px solid ${borderColor}; text-align: center; color: ${mutedColor}; font-size: 9px; line-height: 1.5; font-family: ${font.family};">
               ${footerText}

@@ -320,7 +320,7 @@ export function EventosClient({ initialEvents, branches }: { initialEvents: Even
       emailPreheader: event.emailPreheader || "",
       emailHeading: event.emailHeading || "",
       emailIntro: event.emailIntro || "",
-      emailMessageTitle: event.emailMessageTitle || "Mensaje del evento",
+      emailMessageTitle: event.emailMessageTitle ?? "Mensaje del evento",
       emailBody: event.emailBody || "",
       emailWarningTitle: event.emailWarningTitle || "Importante",
       emailWarningText: event.emailWarningText || "",
@@ -872,7 +872,7 @@ function ConfigEventModal({ showConfigModal, selectedEvent, activeConfigTab, set
             {hasPreview && (
               <div className="flex flex-col items-center justify-center p-6 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800/80 sticky top-0 min-h-[350px]">
                 {activeConfigTab === "qr" && <QrPreview configForm={configForm} isGeneratingQr={isGeneratingQr} qrPreviewImage={qrPreviewImage} />}
-                {activeConfigTab === "email" && <EmailTemplatePreview configForm={configForm} replacePreviewTemplates={replacePreviewTemplates} effectiveEmailLogoHref={effectiveEmailLogoHref} selectedEvent={selectedEvent} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />}
+                {activeConfigTab === "email" && <EmailTemplatePreview configForm={configForm} setConfigForm={setConfigForm} replacePreviewTemplates={replacePreviewTemplates} effectiveEmailLogoHref={effectiveEmailLogoHref} selectedEvent={selectedEvent} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />}
                 {activeConfigTab === "wpp" && <WhatsAppPreview configForm={configForm} getWhatsAppPreviewMessage={getWhatsAppPreviewMessage} />}
               </div>
             )}
@@ -1784,14 +1784,18 @@ function resolveEmailPreviewTheme(configForm: any) {
 
 type EmailPreviewTheme = ReturnType<typeof resolveEmailPreviewTheme>
 
-function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEmailLogoHref, selectedEvent, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref }: { configForm: any; replacePreviewTemplates: (text: string) => string; effectiveEmailLogoHref: string; selectedEvent: Event; effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
+function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplates, effectiveEmailLogoHref, selectedEvent, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref }: { configForm: any; setConfigForm: Dispatch<any>; replacePreviewTemplates: (text: string) => string; effectiveEmailLogoHref: string; selectedEvent: Event; effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
   const theme = resolveEmailPreviewTheme(configForm)
   const font = getEmailFont(selectedEvent.branchId)
+  const editable = { configForm, setConfigForm, replacePreviewTemplates }
 
   return (
     <div className="w-full flex flex-col space-y-3">
       {font.stylesheet && <link rel="stylesheet" href={font.stylesheet} precedence="default" />}
       <h4 className="text-sm font-bold text-emerald-500 uppercase tracking-wider text-center">Vista Previa Plantilla Email</h4>
+      <p className="text-xs text-zinc-500 text-center">
+        Haz clic en cualquier texto para editarlo. Las variables como {"{nombre_asistente}"} se reemplazan al enviar.
+      </p>
 
       <div
         className="w-full rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 text-xs shadow-md max-h-[480px] overflow-y-auto flex flex-col"
@@ -1803,11 +1807,11 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
         <div className="bg-white dark:bg-zinc-950 p-2.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="text-zinc-600 dark:text-emerald-500">
             <span className="text-emerald-500 font-semibold">De: </span>
-            <span className="font-bold text-zinc-750 dark:text-zinc-300">{getSenderName(configForm.emailFrom) || "Nombre por defecto del sistema"}</span>
+            <span className="font-bold text-zinc-750 dark:text-zinc-300"><EmailEditable {...editable} field="emailFrom" fallback="Nombre por defecto del sistema" /></span>
             <br/>
             <span className="text-emerald-500 font-semibold">Asunto: </span>
             <span className="font-bold text-zinc-800 dark:text-zinc-200">
-              {replacePreviewTemplates(configForm.emailSubject || "Tu acceso está listo: {nombre_evento}")}
+              <EmailEditable {...editable} field="emailSubject" fallback="Tu acceso está listo: {nombre_evento}" />
             </span>
           </div>
           <span className="text-[10px] text-emerald-500 font-mono shrink-0">10:00 AM</span>
@@ -1834,14 +1838,12 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
 
             <div className="p-4 space-y-4" style={{ color: theme.text, ...(font.stylesheet ? { fontFamily: font.family, zoom: font.scale } : {}) }}>
               <h1 className="text-base font-bold tracking-tight" style={{ color: theme.title }}>
-                {replacePreviewTemplates(configForm.emailHeading || "Hola {nombre_asistente}")}
+                <EmailEditable {...editable} field="emailHeading" fallback="Hola {nombre_asistente}" />
               </h1>
 
-              {configForm.emailIntro && (
-                <p className="whitespace-pre-line" style={{ color: theme.muted }}>
-                  <EmailLinkedText text={replacePreviewTemplates(configForm.emailIntro)} color={theme.accent} />
-                </p>
-              )}
+              <p className="whitespace-pre-line" style={{ color: theme.muted }}>
+                <EmailEditable {...editable} field="emailIntro" linkColor={theme.accent} />
+              </p>
 
               {configForm.flyerUrl && (
                 <div className="w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 my-2">
@@ -1853,11 +1855,11 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
                 </div>
               )}
 
-              <EmailEventDetails configForm={configForm} theme={theme} replacePreviewTemplates={replacePreviewTemplates} />
-              {configForm.emailBody && <EmailMessageBlock configForm={configForm} theme={theme} replacePreviewTemplates={replacePreviewTemplates} />}
-              {configForm.emailWarningText && <EmailWarningBlock configForm={configForm} theme={theme} replacePreviewTemplates={replacePreviewTemplates} />}
-              <EmailQrBlock configForm={configForm} theme={theme} replacePreviewTemplates={replacePreviewTemplates} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />
-              {configForm.emailFooter && <EmailFooterBlock configForm={configForm} theme={theme} replacePreviewTemplates={replacePreviewTemplates} />}
+              <EmailEventDetails {...editable} theme={theme} />
+              <EmailMessageBlock {...editable} theme={theme} />
+              <EmailWarningBlock {...editable} theme={theme} />
+              <EmailQrBlock {...editable} theme={theme} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />
+              <EmailFooterBlock {...editable} theme={theme} />
             </div>
           </div>
         </div>
@@ -1866,39 +1868,123 @@ function EmailTemplatePreview({ configForm, replacePreviewTemplates, effectiveEm
   )
 }
 
-type EmailBlockProps = { configForm: any; theme: EmailPreviewTheme; replacePreviewTemplates: (text: string) => string }
+type EmailEditProps = { configForm: any; setConfigForm: Dispatch<any>; replacePreviewTemplates: (text: string) => string }
+type EmailBlockProps = EmailEditProps & { theme: EmailPreviewTheme }
 
-function EmailLinkedText({ text, color }: { text: string; color: string }) {
-  return splitEmailLinks(text).map((p, i) =>
-    p.url ? <a key={i} href={p.url} target="_blank" rel="noreferrer" className="font-bold" style={{ color }}>{p.text}</a> : p.text
+// Textos editables sobre la vista previa. `max` es el límite que acepta /api/events.
+const EMAIL_EDITABLE_FIELDS = {
+  emailFrom: { label: "Nombre del remitente", max: 180 },
+  emailSubject: { label: "Asunto", max: 180 },
+  emailHeading: { label: "Saludo", max: 180 },
+  emailIntro: { label: "Introducción", multiline: true },
+  emailDetailsTitle: { label: "Título de detalles", max: 140 },
+  emailDateText: { label: "Fecha", max: 180 },
+  emailTimeText: { label: "Hora", max: 120 },
+  venueName: { label: "Lugar", max: 220 },
+  mapsLabel: { label: "Botón del mapa", max: 120 },
+  emailMessageTitle: { label: "Título del mensaje", max: 140 },
+  emailBody: { label: "Mensaje", multiline: true },
+  emailWarningTitle: { label: "Título de la advertencia", max: 140 },
+  emailWarningText: { label: "Advertencia", multiline: true },
+  emailQrTitle: { label: "Título del QR", max: 180 },
+  emailQrNote: { label: "Nota del QR", max: 220 },
+  emailClosingText: { label: "Despedida", max: 220 },
+  emailTeamSignature: { label: "Firma", max: 220 },
+  emailFooter: { label: "Pie del correo", max: 220 },
+  emailLegalNote: { label: "Nota final", max: 220 },
+} satisfies Record<string, { label: string; max?: number; multiline?: boolean }>
+
+/**
+ * Texto de la vista previa que se edita en su sitio. Al hacer clic muestra el texto original
+ * con sus variables; escribe directo en el formulario, así que "Guardar Configuración" lo guarda.
+ * Vacío: usa `fallback` igual que el correo real o, si no hay, ese texto no se envía.
+ */
+function EmailEditable({ field, fallback, linkColor, configForm, setConfigForm, replacePreviewTemplates }: EmailEditProps & { field: keyof typeof EMAIL_EDITABLE_FIELDS; fallback?: string; linkColor?: string }) {
+  // Valor al empezar a editar (para Escape); null = no se está editando
+  const [original, setOriginal] = useState<string | null>(null)
+  const { label, max, multiline }: { label: string; max?: number; multiline?: boolean } = EMAIL_EDITABLE_FIELDS[field]
+  const value: string = configForm[field] || ""
+  const setValue = (text: string) => setConfigForm((prev: any) => ({ ...prev, [field]: text }))
+
+  if (original !== null) {
+    return (
+      <textarea
+        autoFocus
+        aria-label={label}
+        rows={multiline ? Math.max(3, value.split("\n").length) : 1}
+        maxLength={max}
+        value={value}
+        placeholder={fallback}
+        onFocus={(e) => e.target.setSelectionRange(value.length, value.length)}
+        onChange={(e) => setValue(multiline ? e.target.value : e.target.value.replace(/\r?\n/g, " "))}
+        onBlur={() => setOriginal(null)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setValue(original)
+            setOriginal(null)
+          } else if (e.key === "Enter" && !multiline && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            setOriginal(null)
+          }
+        }}
+        className="block w-full resize-none rounded-sm bg-transparent p-0.5 outline-2 outline-indigo-500 [field-sizing:content]"
+        style={{ font: "inherit", color: "inherit", textAlign: "inherit", letterSpacing: "inherit" }}
+      />
+    )
+  }
+
+  const shown = replacePreviewTemplates(value || fallback || "")
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      title={`Editar: ${label}`}
+      onClick={() => setOriginal(value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          setOriginal(value)
+        }
+      }}
+      className="cursor-text rounded-sm outline-1 outline-dashed outline-transparent hover:outline-indigo-400 focus-visible:outline-indigo-500 transition-colors"
+    >
+      {!shown.trim() ? <em className="opacity-60">+ {label} (vacío, no se envía)</em> : linkColor ? <EmailLinkedText text={shown} color={linkColor} /> : shown}
+    </span>
   )
 }
 
-function EmailEventDetails({ configForm, theme, replacePreviewTemplates }: EmailBlockProps) {
+// Los enlaces se muestran con su estilo pero sin abrirse: el clic es para editar el texto.
+function EmailLinkedText({ text, color }: { text: string; color: string }) {
+  return splitEmailLinks(text).map((p, i) =>
+    p.url ? <span key={i} className="font-bold" style={{ color }}>{p.text}</span> : p.text
+  )
+}
+
+function EmailEventDetails({ theme, ...editable }: EmailBlockProps) {
   return (
     <div
       className="p-3 rounded-lg border space-y-1.5"
       style={{ backgroundColor: theme.section, borderColor: theme.border, color: theme.text }}
     >
       <p className="text-[10px] uppercase font-bold tracking-wider" style={{ color: theme.accent }}>
-        {configForm.emailDetailsTitle || "Detalles del Evento"}
+        <EmailEditable {...editable} field="emailDetailsTitle" fallback="Detalles del Evento" />
       </p>
       <p className="font-semibold">
-        {replacePreviewTemplates(configForm.emailDateText || "{fecha_evento}")}
+        <EmailEditable {...editable} field="emailDateText" fallback="{fecha_evento}" />
       </p>
       <p className="text-xs" style={{ color: theme.muted }}>
-        {replacePreviewTemplates(configForm.emailTimeText || "{hora_evento}")}
+        <EmailEditable {...editable} field="emailTimeText" fallback="{hora_evento}" />
       </p>
       <p className="text-xs font-semibold italic" style={{ color: theme.accent }}>
-        📍 {configForm.venueName || "Venue principal sucursal"}
+        📍 <EmailEditable {...editable} field="venueName" fallback="Venue principal" />
       </p>
-      {configForm.mapsUrl && (
+      {editable.configForm.mapsUrl && (
         <div className="pt-1">
           <span
             className="inline-block px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wide"
             style={{ backgroundColor: theme.accent, color: theme.background }}
           >
-            📍 {configForm.mapsLabel || "Abrir en Google Maps"}
+            📍 <EmailEditable {...editable} field="mapsLabel" fallback="Abrir en Google Maps" />
           </span>
         </div>
       )}
@@ -1906,51 +1992,54 @@ function EmailEventDetails({ configForm, theme, replacePreviewTemplates }: Email
   )
 }
 
-function EmailMessageBlock({ configForm, theme, replacePreviewTemplates }: EmailBlockProps) {
+function EmailMessageBlock({ theme, ...editable }: EmailBlockProps) {
   return (
     <div className="whitespace-pre-line pt-2 border-t border-dashed" style={{ borderColor: theme.border }}>
-      {configForm.emailMessageTitle && (
+      {/* Sin mensaje, el correo tampoco lleva el título */}
+      {editable.configForm.emailBody && (
         <p className="font-bold text-xs mb-1" style={{ color: theme.accent }}>
-          {configForm.emailMessageTitle}
+          <EmailEditable {...editable} field="emailMessageTitle" />
         </p>
       )}
-      <p><EmailLinkedText text={replacePreviewTemplates(configForm.emailBody)} color={theme.accent} /></p>
+      <p><EmailEditable {...editable} field="emailBody" linkColor={theme.accent} /></p>
     </div>
   )
 }
 
-function EmailWarningBlock({ configForm, theme, replacePreviewTemplates }: EmailBlockProps) {
+function EmailWarningBlock({ theme, ...editable }: EmailBlockProps) {
   return (
     <div
       className="p-3 rounded-md space-y-1"
       style={{ backgroundColor: theme.warning, borderLeft: `3px solid ${theme.accent}` }}
     >
-      <p className="font-bold text-[10px] uppercase tracking-wider" style={{ color: theme.accent }}>
-        ⚠️ {configForm.emailWarningTitle || "Importante"}
-      </p>
-      <p className="text-[11px] leading-relaxed">
-        <EmailLinkedText text={replacePreviewTemplates(configForm.emailWarningText)} color={theme.accent} />
+      {editable.configForm.emailWarningText && (
+        <p className="font-bold text-[10px] uppercase tracking-wider" style={{ color: theme.accent }}>
+          ⚠️ <EmailEditable {...editable} field="emailWarningTitle" fallback="Importante" />
+        </p>
+      )}
+      <p className="text-[11px] leading-relaxed whitespace-pre-line">
+        <EmailEditable {...editable} field="emailWarningText" linkColor={theme.accent} />
       </p>
     </div>
   )
 }
 
-function EmailFooterBlock({ configForm, theme, replacePreviewTemplates }: EmailBlockProps) {
+function EmailFooterBlock({ theme, ...editable }: EmailBlockProps) {
   return (
     <div
       className="p-3 text-center text-[10px] border-t"
       style={{ backgroundColor: theme.background, borderColor: theme.border, color: theme.muted }}
     >
-      <p>{replacePreviewTemplates(configForm.emailFooter)}</p>
-      {configForm.emailLegalNote && <p className="mt-1 font-semibold text-[9px]">{replacePreviewTemplates(configForm.emailLegalNote)}</p>}
+      <p><EmailEditable {...editable} field="emailFooter" /></p>
+      <p className="mt-1 font-semibold text-[9px]"><EmailEditable {...editable} field="emailLegalNote" /></p>
     </div>
   )
 }
 
-function EmailQrBlock({ configForm, theme, replacePreviewTemplates, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref }: EmailBlockProps & { effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
+function EmailQrBlock({ theme, effectiveLogoScale, effectiveLogoUrl, effectiveLogoBgColor, effectiveLogoHref, ...editable }: EmailBlockProps & { effectiveLogoScale: any; effectiveLogoUrl: string; effectiveLogoBgColor: any; effectiveLogoHref: string }) {
   return (
     <div className="text-center pt-3 border-t space-y-2 flex flex-col items-center" style={{ borderColor: theme.border }}>
-      <p className="font-bold text-xs">{configForm.emailQrTitle || "Tu código QR de acceso"}</p>
+      <p className="w-full font-bold text-xs"><EmailEditable {...editable} field="emailQrTitle" fallback="Tu código QR de acceso" /></p>
 
       <div
         className="p-3 rounded-lg flex items-center justify-center border"
@@ -1958,14 +2047,14 @@ function EmailQrBlock({ configForm, theme, replacePreviewTemplates, effectiveLog
       >
         <EmailQrSample theme={theme} effectiveLogoScale={effectiveLogoScale} effectiveLogoUrl={effectiveLogoUrl} effectiveLogoBgColor={effectiveLogoBgColor} effectiveLogoHref={effectiveLogoHref} />
       </div>
-      <p className="text-[10px]" style={{ color: theme.muted }}>
-        {configForm.emailQrNote || "Preséntalo junto a tu cédula en la entrada."}
+      <p className="w-full text-[10px]" style={{ color: theme.muted }}>
+        <EmailEditable {...editable} field="emailQrNote" fallback="Presenta este código en la entrada del evento." />
       </p>
 
-      <div className="text-center pt-2 space-y-1">
-        <p className="font-semibold text-xs">{replacePreviewTemplates(configForm.emailClosingText || "Nos vemos pronto!")}</p>
+      <div className="w-full text-center pt-2 space-y-1">
+        <p className="font-semibold text-xs"><EmailEditable {...editable} field="emailClosingText" fallback="Nos vemos pronto!" /></p>
         <p className="font-bold text-xs uppercase tracking-wider" style={{ color: theme.signature }}>
-          {replacePreviewTemplates(configForm.emailTeamSignature || "{nombre_sucursal}")}
+          <EmailEditable {...editable} field="emailTeamSignature" fallback="{nombre_sucursal}" />
         </p>
       </div>
     </div>
