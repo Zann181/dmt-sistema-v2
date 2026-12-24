@@ -10,7 +10,7 @@ import { getSenderName } from "@/shared/utils/emailSender"
 import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
 import { getEmailFont, getPublicOrigin } from "@/shared/utils/branchBrand"
 import { splitEmailLinks } from "@/shared/utils/emailLinks"
-import { isDarkColor, whiteBackgroundToTransparent } from "@/shared/utils/logoBackground"
+import { isDarkColor, darkLogoToWhite } from "@/shared/utils/logoBackground"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
@@ -1785,8 +1785,8 @@ function resolveEmailPreviewTheme(configForm: any) {
 
 type EmailPreviewTheme = ReturnType<typeof resolveEmailPreviewTheme>
 
-// Logo sin fondo blanco como data URL, o "" si se debe mostrar tal cual.
-async function removeLogoBackground(href: string): Promise<string> {
+// Logo negro pasado a blanco y sin fondo como data URL, o "" si se debe mostrar tal cual.
+async function fitLogoToDark(href: string): Promise<string> {
   const img = new Image()
   img.src = href
   await img.decode()
@@ -1797,7 +1797,7 @@ async function removeLogoBackground(href: string): Promise<string> {
   if (!ctx) return ""
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  if (!whiteBackgroundToTransparent(pixels.data, canvas.width, canvas.height)) return ""
+  if (!darkLogoToWhite(pixels.data, canvas.width, canvas.height)) return ""
   ctx.putImageData(pixels, 0, 0)
   return canvas.toDataURL()
 }
@@ -1808,7 +1808,7 @@ function EmailTemplatePreview({ configForm, setConfigForm, replacePreviewTemplat
   const editable = { configForm, setConfigForm, replacePreviewTemplates }
   const { data: logoOnHeader } = useQuery({
     queryKey: ["email-logo", effectiveEmailLogoHref],
-    queryFn: () => removeLogoBackground(effectiveEmailLogoHref),
+    queryFn: () => fitLogoToDark(effectiveEmailLogoHref),
     // Igual que el correo: solo logos guardados en la base y sobre cabecera oscura
     enabled: effectiveEmailLogoHref.startsWith("data:") && isDarkColor(theme.header),
     staleTime: Infinity,

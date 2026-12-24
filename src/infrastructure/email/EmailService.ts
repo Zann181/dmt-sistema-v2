@@ -5,7 +5,7 @@ import { formatThousands } from "@/shared/utils/price"
 import { buildSender } from "@/shared/utils/emailSender"
 import { getEmailFont, getSmtpConfig } from "@/shared/utils/branchBrand"
 import { renderEmailLinks } from "@/shared/utils/emailLinks"
-import { isDarkColor, whiteBackgroundToTransparent } from "@/shared/utils/logoBackground"
+import { isDarkColor, darkLogoToWhite } from "@/shared/utils/logoBackground"
 
 type EmailAttachment = {
   content: Buffer
@@ -49,7 +49,8 @@ function getTransporter(cfg: { host: string; port: number; secure: boolean; user
 
 function getEventMedia(event: any, build: () => Promise<EventMedia>): Promise<EventMedia> {
   const updatedAt = event.updatedAt ? new Date(event.updatedAt).getTime() : 0
-  const key = `${event.id ?? "preview"}:${updatedAt}`
+  const branchUpdatedAt = event.branch?.updatedAt ? new Date(event.branch.updatedAt).getTime() : 0
+  const key = `${event.id ?? "preview"}:${updatedAt}:${branchUpdatedAt}`
   if (!event.id) return build() // vista previa sin guardar: no cachear
   let cached = eventMediaCache.get(key)
   if (!cached) {
@@ -213,11 +214,11 @@ export class EmailService {
     return { buffer, contentType, extension }
   }
 
-  /** PNG del logo sin su fondo blanco, si la cabecera es oscura y el logo lo permite. */
-  private static async fitLogoToHeader(png: Buffer, headerBg: string): Promise<Buffer> {
-    if (!isDarkColor(headerBg)) return png
+  /** Logo negro pasado a blanco y sin fondo cuando va sobre un color oscuro. */
+  private static async fitLogoToBackground(png: Buffer, background: string): Promise<Buffer> {
+    if (!isDarkColor(background)) return png
     const { data, info } = await sharp(png).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-    if (!whiteBackgroundToTransparent(data, info.width, info.height)) return png
+    if (!darkLogoToWhite(data, info.width, info.height)) return png
     return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
   }
 
@@ -261,7 +262,8 @@ export class EmailService {
       }> = []
 
       let logoHtml = ""
-      const logoUrl = event.logoUrl || event.branch?.logoUrl || ""
+      // Manda el logo de la sucursal, igual que en la vista previa; el del evento no se puede editar
+      const logoUrl = event.branch?.logoUrl || event.logoUrl || ""
       if (logoUrl) {
         const trimmed = logoUrl.trim()
         const size = event.emailLogoSize || 80
@@ -280,7 +282,7 @@ export class EmailService {
                 .resize({ height: size * 2, withoutEnlargement: false, kernel: "lanczos3" })
                 .png()
                 .toBuffer()
-              logoBuffer = await this.fitLogoToHeader(logoBuffer, headerBg)
+              logoBuffer = await this.fitLogoToBackground(logoBuffer, headerBg)
               logoContentType = "image/png"
               logoExtension = "png"
             } catch (e) {
@@ -320,7 +322,7 @@ export class EmailService {
                 .toBuffer()
               const cid = "logo_image"
               attachments.push({
-                content: await this.fitLogoToHeader(pngBuffer, headerBg),
+                content: await this.fitLogoToBackground(pngBuffer, headerBg),
                 filename: "logo.png",
                 cid,
                 contentId: cid,
@@ -334,7 +336,7 @@ export class EmailService {
                 .toBuffer()
               const cid = "logo_image"
               attachments.push({
-                content: await this.fitLogoToHeader(pngBuffer, headerBg),
+                content: await this.fitLogoToBackground(pngBuffer, headerBg),
                 filename: "logo.png",
                 cid,
                 contentId: cid,
@@ -362,12 +364,14 @@ export class EmailService {
           const parsed = this.parseDataUri(trimmed)
           if (parsed) {
             const cid = "watermark_image"
+            // Si sharp no puede procesarla, se usa tal cual
+            const png = await sharp(parsed.buffer).png().toBuffer().then((b) => this.fitLogoToBackground(b, cardBg)).catch(() => null)
             attachments.push({
-              content: parsed.buffer,
-              filename: `watermark.${parsed.extension}`,
+              content: png ?? parsed.buffer,
+              filename: png ? "watermark.png" : `watermark.${parsed.extension}`,
               cid,
               contentId: cid,
-              contentType: parsed.contentType,
+              contentType: png ? "image/png" : parsed.contentType,
             })
             branchLogoWatermarkUrl = `cid:${cid}`
           }
@@ -382,17 +386,14 @@ export class EmailService {
             const match = cleanSvg.match(/<image\s+[^>]*href=["'](data:([^"';]+);base64,([^"']+))["']/i) || 
                           cleanSvg.match(/<image\s+[^>]*xlink:href=["'](data:([^"';]+);base64,([^"']+))["']/i)
             if (match && match[3]) {
-              const contentType = match[2]
-              const base64 = match[3]
-              const buffer = Buffer.from(base64, "base64")
-              const ext = contentType.split("/")[1] || "webp"
+              const buffer = await sharp(Buffer.from(match[3], "base64")).png().toBuffer()
               const cid = "watermark_image"
               attachments.push({
-                content: buffer,
-                filename: `watermark.${ext}`,
+                content: await this.fitLogoToBackground(buffer, cardBg),
+                filename: "watermark.png",
                 cid,
                 contentId: cid,
-                contentType,
+                contentType: "image/png",
               })
               branchLogoWatermarkUrl = `cid:${cid}`
             } else {
@@ -402,7 +403,7 @@ export class EmailService {
                 .toBuffer()
               const cid = "watermark_image"
               attachments.push({
-                content: pngBuffer,
+                content: await this.fitLogoToBackground(pngBuffer, cardBg),
                 filename: "watermark.png",
                 cid,
                 contentId: cid,
