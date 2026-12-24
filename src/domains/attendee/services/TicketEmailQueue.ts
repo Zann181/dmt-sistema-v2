@@ -52,7 +52,7 @@ async function prepareEventMailer(eventId: string) {
       ? await QrCodeService.generateWithLogo(a.qrCode, qrLogo, { scale: event.qrLogoScale || 4, backgroundColor: event.qrLogoBackgroundColor || "#ffffff" }, qrOptions)
       : await QrCodeService.generateBuffer(a.qrCode, qrOptions)
     const { html, attachments } = await EmailService.compileTemplate(event, a.name, a.qrCode, a.categoryName, String(a.paidAmount))
-    await EmailService.sendTicketEmail(a.email, subject, html, qrBuffer, "acceso_qr.png", event.emailFrom, attachments)
+    await EmailService.sendTicketEmail(a.email, subject, html, qrBuffer, "acceso_qr.png", event.emailFrom, attachments, event.branchId)
   }
 }
 

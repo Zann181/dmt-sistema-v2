@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { getSnapshot, listPending, saveSnapshot, syncPending, offlineCheckIn, isNetworkError } from "@/lib/offlineCheckin"
 import { formatThousands, parseThousands } from "@/shared/utils/price"
 import { buildWhatsAppMessage } from "@/shared/utils/whatsappMessage"
+import { getPublicOrigin } from "@/shared/utils/branchBrand"
 import type { QueryClient } from "@tanstack/react-query"
 
 const toTitleCase = (str: string): string => {
@@ -161,7 +162,7 @@ function EntradaContent() {
   })
 
   const activeEvent = events?.find((e: any) => e.id === activeEventId)
-  const { handleWhatsAppShare } = useWhatsAppShare({ activeEvent, activeEventName, activeBranchName })
+  const { handleWhatsAppShare } = useWhatsAppShare({ activeEvent, activeEventName, activeBranchId, activeBranchName })
   const { isLoading, attendees, attendeesTotal, totalPages, stats, isStatsLoading } = useAttendeeData({ activeBranchId, activeEventId, searchQuery, filterCategoryId, filterStatus, page, pageSize, activeTab })
   const { drainEmailQueue, resendEmailMutation, confirmManualDeliveryMutation } = useEmailQueue({ activeBranchId, activeEventId, queryClient })
   const { addAttendeeMutation } = useAddAttendee({ addForm, activeBranchId, activeEventId, setAddForm, setAddError, setAddFormErrors, drainEmailQueue, queryClient })
@@ -1964,7 +1965,7 @@ function useCategoryMutations({ newCatForm, activeBranchId, queryClient, activeE
   return { createCategoryMutation }
 }
 
-function useWhatsAppShare({ activeEvent, activeEventName, activeBranchName }: { activeEvent: any; activeEventName: string | null; activeBranchName: string | null }) {
+function useWhatsAppShare({ activeEvent, activeEventName, activeBranchId, activeBranchName }: { activeEvent: any; activeEventName: string | null; activeBranchId: string | null; activeBranchName: string | null }) {
   const cleanPhone = (phone: string | null | undefined) => {
     if (!phone) return ""
     let cleaned = phone.replace(/\D/g, "")
@@ -1976,7 +1977,7 @@ function useWhatsAppShare({ activeEvent, activeEventName, activeBranchName }: { 
 
   // Share ticket by WhatsApp
   const handleWhatsAppShare = (a: any) => {
-    const origin = window.location.origin
+    const origin = getPublicOrigin(activeBranchId, window.location.origin)
     const message = buildWhatsAppMessage({
       template: activeEvent?.whatsappMessage,
       attendeeName: a.name,

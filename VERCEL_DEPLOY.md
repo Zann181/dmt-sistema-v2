@@ -24,6 +24,7 @@ Navegador ──► Vercel (iad1)  Next.js 16: páginas + /api/* como funciones 
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MEDIA_BASE_URL` | Manual | `https://dmt69.vercel.app`. Se usan en links de email/WhatsApp |
 | `NEXT_PUBLIC_TIMEZONE` | Manual (opcional) | `America/Bogota` |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Manual (opcional) | Cuenta única de envío. `SMTP_FROM` da el nombre por defecto; cada evento puede cambiar solo el nombre en su plantilla de email |
+| `VIBES_SMTP_USER`, `VIBES_SMTP_PASSWORD`, `VIBES_SMTP_FROM` | Manual (opcional) | Cuenta de envío de la sucursal VIBES GROUP. Sin usuario o contraseña se usa `SMTP_*`. Sucursales con dominio y correo propios: `src/shared/utils/branchBrand.ts` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Manual (opcional) | Login con Google |
 
 ## Límites de los planes gratuitos (y cómo los cuida el código)

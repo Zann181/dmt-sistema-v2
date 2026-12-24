@@ -3,6 +3,7 @@ import nodemailer from "nodemailer"
 import sharp from "sharp"
 import { formatThousands } from "@/shared/utils/price"
 import { buildSender } from "@/shared/utils/emailSender"
+import { getSmtpConfig } from "@/shared/utils/branchBrand"
 
 type EmailAttachment = {
   content: Buffer
@@ -80,18 +81,12 @@ export class EmailService {
       cid: string
       contentId: string
       contentType: string
-    }>
+    }>,
+    branchId?: string | null
   ): Promise<any> {
-    // Una sola cuenta de envío para todo el sistema: variables de entorno SMTP_*.
+    // Cuenta general (SMTP_*) o la propia de la sucursal (p. ej. VIBES_SMTP_*).
     // Del evento solo se toma el nombre visible del remitente (senderName).
-    const smtp = {
-      host: process.env.SMTP_HOST || "smtp.gmail.com",
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === "true",
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASSWORD,
-      from: process.env.SMTP_FROM,
-    }
+    const smtp = getSmtpConfig(branchId)
 
     // Si hay credenciales SMTP, enviar vía nodemailer
     if (smtp.user && smtp.pass) {

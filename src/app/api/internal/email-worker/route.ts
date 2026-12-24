@@ -25,23 +25,26 @@ async function run(req: Request) {
   const deadline = Date.now() + BATCH_BUDGET_MS
   let sent = 0
   let remaining = 0
+  let retryable = 0 // pendientes que otra tanda sí puede enviar
   let busy: boolean = false
   let fatal: boolean = false
   const skipIds: string[] = [...(await req.json().catch(() => ({}))).skipIds ?? []].slice(0, 2000)
 
   for (const q of await listPendingEventQueues()) {
-    if (Date.now() >= deadline) { remaining += 1; continue }
+    if (Date.now() >= deadline) { remaining += 1; retryable += 1; continue }
     const r = await processPendingTicketEmails({ ...q, deadline, max: BATCH_MAX, skipIds })
     sent += r.sent
     skipIds.push(...r.failed.map((f) => f.id))
     remaining += r.remaining
     if (r.busy) busy = true
     if (r.fatal) fatal = true
+    else retryable += r.remaining
   }
 
   // Seguir solo si se avanzó: si todo falla (p. ej. límite diario de Gmail) se detiene
-  // y lo retoma el cron del día siguiente o el próximo envío.
-  if (remaining > 0 && sent > 0 && !fatal && !busy) after(() => kickEmailWorker(skipIds))
+  // y lo retoma el cron del día siguiente o el próximo envío. Un fallo fatal en la cuenta
+  // de una sucursal no detiene la cola de las que envían con otra cuenta.
+  if (retryable > 0 && sent > 0 && !busy) after(() => kickEmailWorker(skipIds))
 
   return NextResponse.json({ data: { sent, remaining, busy, fatal } })
 }

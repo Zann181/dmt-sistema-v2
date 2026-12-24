@@ -8,6 +8,7 @@ import { useContextStore } from "@/stores/contextStore"
 import { processImageToSvg } from "@/shared/utils/image"
 import { getSenderName } from "@/shared/utils/emailSender"
 import { buildWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from "@/shared/utils/whatsappMessage"
+import { getPublicOrigin } from "@/shared/utils/branchBrand"
 import type { Dispatch, SetStateAction } from "react"
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
@@ -638,7 +639,7 @@ function CreateEventModal({ showCreateModal, setShowCreateModal, errorMsg, creat
 
                   <div className="border-t pt-3 border-zinc-100 dark:border-zinc-800">
                     <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">Servidor de Correo (SMTP)</p>
-                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo es única para todo el sistema y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
+                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo depende de la sucursal y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
                   </div>
 
                   {/* Contenido Plantilla */}
@@ -1087,9 +1088,10 @@ function useFlyerTools({ selectedEvent, configForm, setConfigForm }: { selectedE
     const eventDate = selectedEvent.startsAt 
       ? new Date(selectedEvent.startsAt).toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', ...tzOptions })
       : ""
-    const qrLink = `${window.location.origin}/api/attendees/POPA-TF-f19c0vrqef/qr.png`
+    const publicOrigin = getPublicOrigin(selectedEvent.branchId, window.location.origin)
+    const qrLink = `${publicOrigin}/api/attendees/POPA-TF-f19c0vrqef/qr.png`
     const flyerLink = selectedEvent.id 
-      ? `${window.location.origin}/api/events/${selectedEvent.id}/flyer.png`
+      ? `${publicOrigin}/api/events/${selectedEvent.id}/flyer.png`
       : ""
 
     return text
@@ -1110,7 +1112,7 @@ function useFlyerTools({ selectedEvent, configForm, setConfigForm }: { selectedE
     if (!selectedEvent) return ""
     
     // Same builder as the real send (entrada page) so preview === sent message
-    const origin = window.location.origin
+    const origin = getPublicOrigin(selectedEvent.branchId, window.location.origin)
     return buildWhatsAppMessage({
       template: configForm.whatsappMessage,
       attendeeName: "Juan Pérez",
@@ -1749,7 +1751,7 @@ function EmailConfigTab({ activeConfigTab, configForm, setConfigForm, handleAnal
 
                   <div className="border-t pt-3 border-zinc-100 dark:border-zinc-800">
                     <p className="text-xs font-bold text-emerald-500 uppercase tracking-wider">Servidor de Correo (SMTP)</p>
-                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo es única para todo el sistema y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
+                    <p className="text-xs text-zinc-500 mt-1">La cuenta de correo depende de la sucursal y se configura en el servidor. El nombre del remitente se cambia en la plantilla del email.</p>
                   </div>
                 </div>
               )}</>
